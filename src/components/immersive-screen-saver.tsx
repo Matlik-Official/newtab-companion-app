@@ -103,7 +103,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
         setIsLoading(true);
 
         axios
-            .get<ImageTypes>('https://api.wallpaper.matlikofficial.com/api/v1/random')
+            .get<ImageTypes>('https://api-wallpaper.matlikofficial.com/api/v1/random')
             .then((res) => {
                 const preload = new Image();
                 preload.src = res.data.original_image;
