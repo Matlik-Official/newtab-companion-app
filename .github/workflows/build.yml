@@ -93,13 +93,14 @@ jobs:
       - name: Upload Release Artifacts
         uses: softprops/action-gh-release@v2
         with:
+          # Only installers and the files the auto-updater reads, not build internals.
           files: |
-            dist/**/*.exe
-            dist/**/*.dmg
-            dist/**/*.zip
-            dist/**/*.deb
-            dist/**/*.rpm
-            dist/**/*blockmap
-            dist/**/*.yml
+            dist/newtab-companion-*.exe
+            dist/newtab-companion-*.dmg
+            dist/newtab-companion-*.zip
+            dist/newtab-companion-*.deb
+            dist/newtab-companion-*.rpm
+            dist/newtab-companion-*.blockmap
+            dist/latest*.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
