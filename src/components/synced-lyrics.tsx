@@ -37,7 +37,6 @@ interface SyncedLyricsProps {
         isPlaying: boolean;
         source: "spotify" | "cider" | "none";
     };
-    themeColor: string;
     animationDuration: number;
     enableKaraoke?: boolean;
     visibleLinesCount?: number; // <-- New configuration prop
@@ -45,7 +44,6 @@ interface SyncedLyricsProps {
 
 export default function SyncedLyrics({
     nowPlaying,
-    themeColor,
     animationDuration,
     enableKaraoke = false,
     visibleLinesCount = 3, // <-- Easily configure defaults here (e.g. 1, 3, 5)
@@ -115,8 +113,8 @@ export default function SyncedLyrics({
 
     if (!loading && lyrics.length === 0) return null;
 
-    const textColor = themeColor === "white" ? "#000000" : "#ffffff";
-    const dimColor = themeColor === "white" ? "#00000055" : "#ffffff55";
+    const textColor = "#ffffff";
+    const dimColor = "#ffffffb3";
 
     // --- LINE SPLITTING LOGIC ---
     // Calculates how many lines to show above and below the active row
@@ -162,7 +160,7 @@ export default function SyncedLyrics({
                                 layout
                                 initial={{ opacity: 0, filter: "blur(4px)" }}
                                 animate={{ 
-                                    opacity: isActive ? 1 : 0.6,
+                                    opacity: 1,
                                     filter: "blur(0px)" 
                                 }}
                                 exit={{ opacity: 0, filter: "blur(4px)" }}

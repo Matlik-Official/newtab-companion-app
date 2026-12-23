@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { ImageTypes } from "../types/electron";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 import { searchImages, toImage, type SearchPhoto } from "../lib/wallpaper-api";
 
 const PER_PAGE = 24;
@@ -53,13 +54,7 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
         return () => controller.abort();
     }, [request]);
 
-    useEffect(() => {
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [onClose]);
+    useEscapeKey(onClose);
 
     const hasMore = request.page * PER_PAGE < total;
 

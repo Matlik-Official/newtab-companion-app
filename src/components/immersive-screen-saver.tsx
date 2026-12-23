@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Mic, MicOff, Search, Shuffle } from 'lucide-react';
+import { Mic, MicOff, Music, Search, Settings2, Shuffle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ImageTypes, NowPlaying } from '../types/electron';
 import { useOS } from '../hooks/useOS';
+import { useIdle } from '../hooks/useIdle';
 import { Button } from './ui/button';
 import ImmersiveSongData from './immersive-song-data';
 import SyncedLyrics from './synced-lyrics';
@@ -17,10 +18,29 @@ type ImmersivePlayingProps = {
     onToggleLyrics: () => void;
     pinnedImage: ImageTypes | null;
     onPinImage: (image: ImageTypes | null) => void;
+    onOpenSettings: () => void;
 };
 
-export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics, pinnedImage, onPinImage }: ImmersivePlayingProps) {
+function TopBarButton({ label, onClick, children }: {
+    label: string;
+    onClick: () => void;
+    children: React.ReactNode;
+}) {
+    return (
+        <button
+            className="h-8 w-8 flex items-center justify-center rounded-md text-white/80 hover:bg-white/15 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            onClick={onClick}
+            title={label}
+            aria-label={label}
+        >
+            {children}
+        </button>
+    );
+}
+
+export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings }: ImmersivePlayingProps) {
     const os = useOS();
+    const isIdle = useIdle(3_000);
 
     const refreshIntervalMs = 10_000;
     const fadeDuration = 0.7;          // image fade duration
@@ -46,15 +66,9 @@ export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLy
     const [isFirstLoad, setIsFirstLoad] = useState(true);
 
 const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
-    const [songDataColor, setSongDataColor] = useState<"white" | "black">("white");
-    const [btnColor, setBtnColor] = useState<"white" | "black">("white");
-    const [lyricsColor, setLyricsColor] = useState<"white" | "black">("white");
 
     function applyOverlayColors(colors: OverlayColors) {
         setAuthorColor(colors.author);
-        setSongDataColor(colors.song);
-        setBtnColor(colors.btn);
-        setLyricsColor(colors.lyrics);
     }
 
     // -------------------------------------------------------
@@ -233,75 +247,38 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                     {currentImage?.author ?? ""}
                 </motion.p>
 
-                <div className="flex items-center gap-1 no-drag">
+                {/* Hidden while idle, but still reachable by keyboard. */}
+                <div className={`flex items-center gap-1 rounded-lg bg-black/60 p-1 backdrop-blur-md no-drag transition-opacity duration-500 has-[:focus-visible]:opacity-100 ${isIdle ? "opacity-0" : "opacity-100"}`}>
                     {pinnedImage && (
-                        <motion.button
-                            className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
+                        <TopBarButton
+                            label="Resume random images"
                             onClick={() => {
                                 setIsResuming(true);
                                 onPinImage(null);
                             }}
-                            title="Resume random images"
-                            aria-label="Resume random images"
-                            animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
-                            transition={{ duration: 0.6, ease: "easeInOut" }}
                         >
                             <Shuffle className="h-4 w-4" />
-                        </motion.button>
+                        </TopBarButton>
                     )}
-
-                    <motion.button
-                        className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
-                        onClick={() => setShowSearch(true)}
-                        title="Search images"
-                        aria-label="Search images"
-                        animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
-                        transition={{ duration: 0.6, ease: "easeInOut" }}
-                    >
+                    <TopBarButton label="Search images" onClick={() => setShowSearch(true)}>
                         <Search className="h-4 w-4" />
-                    </motion.button>
-
-                    <motion.button
-                        className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
-                        onClick={onToggleLyrics}
-                        animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
-                        transition={{ duration: 0.6, ease: "easeInOut" }}
-                    >
+                    </TopBarButton>
+                    <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={onToggleLyrics}>
                         {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                    </motion.button>
-
-                    <motion.button
-                        className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
-                        onClick={(e: any) => { e.preventDefault(); setShowNewTab(false); }}
-                        animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
-                        transition={{ duration: 0.6, ease: "easeInOut" }}
-                    >
-                        <X className="h-4 w-4" />
-                    </motion.button>
+                    </TopBarButton>
+                    <TopBarButton label="Settings" onClick={onOpenSettings}>
+                        <Settings2 className="h-4 w-4" />
+                    </TopBarButton>
+                    <TopBarButton label="Open music screen" onClick={() => setShowNewTab(false)}>
+                        <Music className="h-4 w-4" />
+                    </TopBarButton>
                 </div>
             </div>
 
             <div className='absolute bottom-0 left-0 right-0 flex items-end justify-between z-10 p-4'>
                 <div className="shrink-0">
-                    {nowPlaying && <ImmersiveSongData nowPlaying={nowPlaying} themeColor={songDataColor} />}
+                    {nowPlaying && <ImmersiveSongData nowPlaying={nowPlaying} showLyrics={showLyrics} />}
                 </div>
-                {/* <AnimatePresence>
-                    {showLyrics && nowPlaying && (
-                        <motion.div
-                            className="shrink-0"
-                            initial={{ opacity: 0, scale: 0.95, filter: "blur(4px)" }}
-                            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-                            exit={{ opacity: 0, scale: 0.95, filter: "blur(4px)" }}
-                            transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
-                        >
-                            <SyncedLyrics
-                                nowPlaying={nowPlaying}
-                                themeColor={lyricsColor}
-                                animationDuration={0.3}
-                            />
-                        </motion.div>
-                    )}
-                </AnimatePresence> */}
             </div>
 
             {/* ------------------------------------------

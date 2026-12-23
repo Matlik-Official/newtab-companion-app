@@ -104,6 +104,15 @@ export default function App() {
     if (updated) setSettings(updated);
   };
 
+  const setPreferredPlayer = async (player: "spotify" | "cider") => {
+    if (!settings) return;
+    const updated = await api?.updateSettings?.({
+      preferSpotify: player === "spotify",
+      preferCider: player === "cider",
+    });
+    if (updated) setSettings(updated);
+  };
+
   const handleSpotifyConnect = async () => {
     await api?.startSpotifyLogin?.();
     const np = await api?.getNowPlaying?.();
@@ -118,15 +127,52 @@ export default function App() {
     setNowPlaying((prev) => (prev?.source === "spotify" ? null : prev));
   };
 
-  return showNewTab ? (
-    <ImmersiveScreenSaver
-      setShowNewTab={setShowNewTab}
-      nowPlaying={nowPlaying}
-      showLyrics={settings?.showLyrics ?? true}
-      onToggleLyrics={() => toggleSetting("showLyrics")}
-      pinnedImage={settings?.pinnedImage ?? null}
-      onPinImage={(image) => updateSetting("pinnedImage", image)}
+  const settingsPanel = showSettings && settings && (
+    <SettingsPanel
+      onClose={() => setShowSettings(false)}
+      settings={settings}
+      appVersion={appVersion}
+      spotifyConnected={spotifyConnected}
+      updatePhase={updatePhase}
+      updateStatus={updateStatus}
+      onToggleSetting={toggleSetting}
+      onUpdateSetting={updateSetting}
+      onPreferredPlayerChange={setPreferredPlayer}
+      onSpotifyConnect={handleSpotifyConnect}
+      onSpotifyDisconnect={handleSpotifyDisconnect}
+      onCheckForUpdates={() => {
+        setUpdatePhase("checking");
+        setUpdateStatus(null);
+        api?.checkForUpdates?.().catch(() => {
+          setUpdatePhase("error");
+          setUpdateStatus("Check failed");
+        });
+      }}
+      onDownloadUpdate={() => {
+        setUpdatePhase("downloading");
+        setUpdateStatus("Starting…");
+        api?.downloadUpdate?.().catch(() => {
+          setUpdatePhase("error");
+          setUpdateStatus("Download failed");
+        });
+      }}
+      onInstallUpdate={() => api?.installUpdate?.()}
     />
+  );
+
+  return showNewTab ? (
+    <>
+      <ImmersiveScreenSaver
+        setShowNewTab={setShowNewTab}
+        nowPlaying={nowPlaying}
+        showLyrics={settings?.showLyrics ?? true}
+        onToggleLyrics={() => toggleSetting("showLyrics")}
+        pinnedImage={settings?.pinnedImage ?? null}
+        onPinImage={(image) => updateSetting("pinnedImage", image)}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+      {settingsPanel}
+    </>
   ) : (
     <main className="min-h-screen bg-slate-950 text-slate-50 flex flex-col">
 
@@ -192,37 +238,7 @@ export default function App() {
         </div>
       </div>
 
-      {showSettings && settings && (
-        <SettingsPanel
-          onClose={() => setShowSettings(false)}
-          settings={settings}
-          appVersion={appVersion}
-          spotifyConnected={spotifyConnected}
-          updatePhase={updatePhase}
-          updateStatus={updateStatus}
-          onToggleSetting={toggleSetting}
-          onUpdateSetting={updateSetting}
-          onSpotifyConnect={handleSpotifyConnect}
-          onSpotifyDisconnect={handleSpotifyDisconnect}
-          onCheckForUpdates={() => {
-            setUpdatePhase("checking");
-            setUpdateStatus(null);
-            api?.checkForUpdates?.().catch(() => {
-              setUpdatePhase("error");
-              setUpdateStatus("Check failed");
-            });
-          }}
-          onDownloadUpdate={() => {
-            setUpdatePhase("downloading");
-            setUpdateStatus("Starting…");
-            api?.downloadUpdate?.().catch(() => {
-              setUpdatePhase("error");
-              setUpdateStatus("Download failed");
-            });
-          }}
-          onInstallUpdate={() => api?.installUpdate?.()}
-        />
-      )}
+      {settingsPanel}
     </main>
   );
 }

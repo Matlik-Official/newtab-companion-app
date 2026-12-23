@@ -238,16 +238,11 @@ async function refreshTrayMenu() {
   const nowPlayingLabel = np?.title
     ? `${np.title} — ${np.artist || ""}`.trim()
     : "Nothing playing";
-  const spotifyStatus = settings?.preferSpotify
-    ? np?.source === "spotify"
-      ? "Active"
-      : "Enabled"
-    : "Disabled";
-  const ciderStatus = settings?.preferCider
-    ? np?.source === "cider"
-      ? "Active"
-      : "Enabled"
-    : "Disabled";
+  // Like the playback engine, preferSpotify alone decides the preferred player.
+  const playerStatus = (id, preferred) =>
+    np?.source === id ? "Active" : preferred ? "Preferred" : "Fallback";
+  const spotifyStatus = playerStatus("spotify", !!settings?.preferSpotify);
+  const ciderStatus = playerStatus("cider", !settings?.preferSpotify);
 
   const contextMenu = Menu.buildFromTemplate([
     { label: `Now: ${nowPlayingLabel}`, enabled: false },

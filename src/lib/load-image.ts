@@ -4,9 +4,6 @@ export type OverlayColor = "white" | "black";
 
 export interface OverlayColors {
   author: OverlayColor;
-  song: OverlayColor;
-  btn: OverlayColor;
-  lyrics: OverlayColor;
 }
 
 export interface LoadedImage extends ImageTypes {
@@ -51,9 +48,6 @@ export async function loadImage(image: ImageTypes): Promise<LoadedImage> {
       crossOrigin: "anonymous",
       colors: {
         author: colorAt(img, 0.05, 0.05),
-        song: colorAt(img, 0.1, 0.9),
-        btn: colorAt(img, 0.95, 0.05),
-        lyrics: colorAt(img, 0.9, 0.9),
       },
     };
   } catch {
@@ -61,7 +55,7 @@ export async function loadImage(image: ImageTypes): Promise<LoadedImage> {
     await loadElement(image.original_image);
     return {
       ...image,
-      colors: { author: "white", song: "white", btn: "white", lyrics: "white" },
+      colors: { author: "white" },
     };
   }
 }
