@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { ImageTypes } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { TopBarButton } from "./top-bar";
 import { searchImages, toImage, type SearchPhoto } from "../lib/wallpaper-api";
 
 const PER_PAGE = 24;
@@ -59,32 +60,32 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
     const hasMore = request.page * PER_PAGE < total;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm no-drag" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={onClose}>
             <div
                 role="dialog"
                 aria-label="Search images"
-                className="flex h-[80vh] w-full max-w-4xl flex-col rounded-lg border border-slate-800/60 bg-slate-950 shadow-2xl"
+                className="flex h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl"
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="flex items-center gap-3 border-b border-slate-800/60 px-4 py-3">
-                    <Search className="h-4 w-4 shrink-0 text-slate-500" />
+                <div className="flex items-center gap-3 border-b border-white/10 py-2 pl-4 pr-2">
+                    <Search className="h-4 w-4 shrink-0 text-white/70" />
                     <input
                         autoFocus
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder="Search images"
                         aria-label="Search images"
-                        className="min-w-0 flex-1 bg-transparent text-sm text-slate-200 placeholder-slate-600 focus:outline-none"
+                        className="min-w-0 flex-1 bg-transparent text-sm font-medium text-white placeholder-white/60 focus:outline-none"
                     />
                     {status === "ready" && (
-                        <span className="text-xs text-slate-500">{total} {total === 1 ? "image" : "images"}</span>
+                        <span className="text-xs text-white/70">{total} {total === 1 ? "image" : "images"}</span>
                     )}
-                    <button onClick={onClose} aria-label="Close search" className="text-slate-500 hover:text-slate-300 transition-colors">
+                    <TopBarButton label="Close search" onClick={onClose}>
                         <X className="h-4 w-4" />
-                    </button>
+                    </TopBarButton>
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 [scrollbar-color:rgb(255_255_255/0.3)_transparent]">
                     <div className="grid grid-cols-5 gap-3">
                         {photos.map((photo) => {
                             const selected = photo.id === selectedId;
@@ -94,8 +95,7 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
                                     onClick={() => onSelect(toImage(photo))}
                                     aria-label={`Use ${photo.title} by ${photo.author}`}
                                     aria-pressed={selected}
-                                    className={`group relative aspect-square overflow-hidden rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${selected ? "ring-2 ring-sky-500" : ""}`}
-                                    style={{ backgroundColor: photo.base_color ?? "#1e293b" }}
+                                    className={`group relative aspect-square overflow-hidden rounded-md bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${selected ? "ring-2 ring-white" : ""}`}
                                 >
                                     <img
                                         src={photo.thumbnail_url}
@@ -108,7 +108,7 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
                                         <p className="truncate text-[10px] text-white/70">{photo.author}</p>
                                     </div>
                                     {selected && (
-                                        <span className="absolute right-1.5 top-1.5 rounded-full bg-sky-500 p-0.5 text-white">
+                                        <span className="absolute right-1.5 top-1.5 rounded-full bg-white p-0.5 text-black">
                                             <Check className="h-3 w-3" />
                                         </span>
                                     )}
@@ -117,14 +117,14 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
                         })}
                     </div>
 
-                    <div className="flex justify-center py-4 text-xs text-slate-500" aria-live="polite">
+                    <div className="flex justify-center py-4 text-xs text-white/70" aria-live="polite">
                         {status === "loading" && "Loading…"}
                         {status === "error" && (
                             <span>
                                 Couldn't load images.{" "}
                                 <button
                                     onClick={() => setRequest((prev) => ({ ...prev, attempt: prev.attempt + 1 }))}
-                                    className="text-slate-300 hover:text-white transition-colors"
+                                    className="ml-1 rounded-md bg-white/15 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                                 >
                                     Try again
                                 </button>
@@ -136,7 +136,7 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
                         {status === "ready" && hasMore && (
                             <button
                                 onClick={() => setRequest((prev) => ({ ...prev, page: prev.page + 1, attempt: 0 }))}
-                                className="text-slate-400 hover:text-slate-100 transition-colors"
+                                className="rounded-md bg-white/15 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                             >
                                 Load more
                             </button>

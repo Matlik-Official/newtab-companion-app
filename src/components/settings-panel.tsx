@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type { Settings } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { TopBarButton } from "./top-bar";
 
 type Props = {
     onClose: () => void;
@@ -23,8 +24,8 @@ function Row({ label, sub, children }: { label: string; sub?: string; children?:
     return (
         <div className="flex items-center justify-between gap-4 py-3">
             <div className="min-w-0">
-                <p className="text-sm text-slate-200">{label}</p>
-                {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+                <p className="text-sm font-semibold text-white">{label}</p>
+                {sub && <p className="text-xs text-white/70 mt-0.5">{sub}</p>}
             </div>
             {children && <div className="shrink-0">{children}</div>}
         </div>
@@ -36,7 +37,7 @@ function ActionButton({ label, onClick, danger, disabled }: { label: string; onC
         <button
             onClick={onClick}
             disabled={disabled}
-            className={`rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 disabled:cursor-default ${danger ? "enabled:hover:border-rose-400/60 enabled:hover:text-rose-300" : "enabled:hover:bg-slate-700"}`}
+            className={`rounded-md bg-white/15 px-2.5 py-1.5 text-xs font-medium text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 disabled:cursor-default ${danger ? "enabled:hover:bg-rose-500/80" : "enabled:hover:bg-white/25"}`}
         >
             {label}
         </button>
@@ -50,9 +51,9 @@ function Toggle({ label, on, onToggle }: { label: string; on: boolean; onToggle:
             aria-checked={on}
             aria-label={label}
             onClick={onToggle}
-            className={`relative block h-5 w-9 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${on ? "bg-sky-500" : "bg-slate-700"}`}
+            className={`relative block h-5 w-9 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${on ? "bg-white" : "bg-white/25"}`}
         >
-            <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${on ? "translate-x-4" : "translate-x-0"}`} />
+            <span className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full shadow transition duration-200 ${on ? "translate-x-4 bg-black" : "translate-x-0 bg-white"}`} />
         </button>
     );
 }
@@ -64,13 +65,13 @@ function Choice<T extends string>({ label, value, options, onChange }: {
     onChange: (value: T) => void;
 }) {
     return (
-        <div role="group" aria-label={label} className="flex rounded-md bg-slate-800 p-0.5">
+        <div role="group" aria-label={label} className="flex rounded-md bg-white/15 p-0.5">
             {options.map((option) => (
                 <button
                     key={option.value}
                     onClick={() => onChange(option.value)}
                     aria-pressed={option.value === value}
-                    className={`rounded px-2.5 py-1 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${option.value === value ? "bg-sky-500 text-white" : "text-slate-400 hover:text-slate-200"}`}
+                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${option.value === value ? "bg-white text-black" : "text-white/80 hover:text-white"}`}
                 >
                     {option.label}
                 </button>
@@ -80,7 +81,7 @@ function Choice<T extends string>({ label, value, options, onChange }: {
 }
 
 function Divider() {
-    return <div className="h-px bg-slate-800/60" />;
+    return <div className="h-px bg-white/10" />;
 }
 
 export default function SettingsPanel({
@@ -92,17 +93,16 @@ export default function SettingsPanel({
     useEscapeKey(onClose);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm no-drag" onClick={onClose}>
-            <div role="dialog" aria-label="Settings" className="w-full max-w-xl rounded-lg border border-slate-800/60 bg-slate-950 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={onClose}>
+            <div role="dialog" aria-label="Settings" className="w-full max-w-xl rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
 
-                {/* Header — matches App.tsx header style */}
-                <div className="flex items-center justify-between px-4 py-3 select-none">
-                    <span className="text-sm text-slate-200 font-medium">Settings</span>
+                <div className="flex items-center justify-between py-2 pl-4 pr-2 select-none">
+                    <span className="text-base font-bold">Settings</span>
                     <div className="flex items-center gap-3">
-                        {appVersion && <span className="text-xs text-slate-400">v{appVersion}</span>}
-                        <button onClick={onClose} aria-label="Close settings" className="text-slate-400 hover:text-slate-100 transition-colors">
-                            <X className="h-3.5 w-3.5" />
-                        </button>
+                        {appVersion && <span className="text-xs text-white/70">v{appVersion}</span>}
+                        <TopBarButton label="Close settings" onClick={onClose}>
+                            <X className="h-4 w-4" />
+                        </TopBarButton>
                     </div>
                 </div>
 
@@ -111,7 +111,7 @@ export default function SettingsPanel({
                 <div className="px-4 py-1">
 
                     {/* Music */}
-                    <p className="text-[11px] uppercase tracking-widest text-slate-400 mt-3 mb-0.5">Music</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Music</p>
                     <Row label="Spotify" sub={spotifyConnected ? "Connected" : "Not connected"}>
                         <div className="flex gap-2">
                             {!spotifyConnected ? (
@@ -141,14 +141,14 @@ export default function SettingsPanel({
                             value={settings.ciderToken ?? ""}
                             onChange={(e) => onUpdateSetting("ciderToken", e.target.value)}
                             placeholder="paste token"
-                            className="w-32 rounded bg-slate-800 border border-slate-700 px-2 py-0.5 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-slate-500"
+                            className="w-32 rounded-md bg-white/15 px-2.5 py-1.5 text-xs text-white placeholder-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                         />
                     </Row>
 
                     <Divider />
 
                     {/* App */}
-                    <p className="text-[11px] uppercase tracking-widest text-slate-400 mt-3 mb-0.5">App</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">App</p>
                     <Row label="Autostart">
                         <Toggle label="Autostart" on={settings.autostart} onToggle={() => onToggleSetting("autostart")} />
                     </Row>
@@ -159,7 +159,7 @@ export default function SettingsPanel({
                     <Divider />
 
                     {/* Updates */}
-                    <p className="text-[11px] uppercase tracking-widest text-slate-400 mt-3 mb-0.5">Updates</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Updates</p>
                     <Row label="Software update" sub={updateStatus ?? undefined}>
                         {updatePhase === "downloaded" ? (
                             <ActionButton label="Restart" onClick={onInstallUpdate} />
