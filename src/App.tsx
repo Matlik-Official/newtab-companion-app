@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Settings2, Minus, Square, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Mic, MicOff, Settings2, Wallpaper } from "lucide-react";
 import type { NowPlaying, Settings } from "./types/electron";
-import { Button } from "./components/ui/button";
 import { useOS } from "./hooks/useOS";
 import ImmersiveScreenSaver from "./components/immersive-screen-saver";
+import MusicScreen, { MusicBackdrop } from "./components/music-screen";
+import TopBar, { TopBarButton } from "./components/top-bar";
 import SettingsPanel from "./components/settings-panel";
-
-const fallbackArtwork = "https://newtab.matlikofficial.com/logo.png";
 
 export default function App() {
   const api = window.electronAPI;
@@ -87,10 +86,7 @@ export default function App() {
     }
   }, [api, os, showNewTab, trafficLightPosition, isFullscreen]);
 
-  const progress = useMemo(() => {
-    if (!nowPlaying?.durationMs) return 0;
-    return Math.min(100, Math.round((nowPlaying.progressMs / nowPlaying.durationMs) * 100));
-  }, [nowPlaying]);
+  const showLyrics = settings?.showLyrics ?? true;
 
   const toggleSetting = async (key: keyof Settings) => {
     if (!settings) return;
@@ -165,7 +161,7 @@ export default function App() {
       <ImmersiveScreenSaver
         setShowNewTab={setShowNewTab}
         nowPlaying={nowPlaying}
-        showLyrics={settings?.showLyrics ?? true}
+        showLyrics={showLyrics}
         onToggleLyrics={() => toggleSetting("showLyrics")}
         pinnedImage={settings?.pinnedImage ?? null}
         onPinImage={(image) => updateSetting("pinnedImage", image)}
@@ -174,69 +170,31 @@ export default function App() {
       {settingsPanel}
     </>
   ) : (
-    <main className="min-h-screen bg-slate-950 text-slate-50 flex flex-col">
+    <main className="relative h-screen overflow-hidden bg-slate-950 text-slate-50 flex flex-col">
+      <MusicBackdrop artworkUrl={nowPlaying?.artworkUrl} />
 
-      {/* Header */}
-      <header className="flex items-center justify-between px-4 py-3 drag select-none shrink-0">
-        <span
-          className="text-xs text-slate-500 font-medium"
-          style={{ marginLeft: os === "macOS" && !isFullscreen ? 80 : undefined }}
-        >
-          New Tab Companion
-        </span>
-        <div className="flex items-center gap-1 no-drag">
-          <Button size="sm" variant="ghost" className="text-slate-400 hover:text-slate-100 text-xs" onClick={() => setShowNewTab(true)}>
-            NewTab
-          </Button>
-          <Button size="sm" variant="ghost" className="text-slate-400 hover:text-slate-100 h-8 w-8 p-0" onClick={() => setShowSettings(true)}>
-            <Settings2 className="h-4 w-4" />
-          </Button>
-          {os !== "macOS" && (
-            <>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-slate-500 hover:text-slate-100" onClick={() => api?.windowMinimize?.()}>
-                <Minus className="h-3.5 w-3.5" />
-              </Button>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-slate-500 hover:text-slate-100" onClick={() => api?.windowMaximize?.()}>
-                <Square className="h-3.5 w-3.5" />
-              </Button>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-slate-500 hover:text-rose-400" onClick={() => api?.windowClose?.()}>
-                <XCircle className="h-3.5 w-3.5" />
-              </Button>
-            </>
-          )}
-        </div>
-      </header>
+      <TopBar
+        left={
+          <span
+            className="text-xs text-white/60 font-medium"
+            style={{ marginLeft: os === "macOS" && !isFullscreen ? 80 : undefined }}
+          >
+            New Tab Companion
+          </span>
+        }
+      >
+        <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={() => toggleSetting("showLyrics")}>
+          {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+        </TopBarButton>
+        <TopBarButton label="Settings" onClick={() => setShowSettings(true)}>
+          <Settings2 className="h-4 w-4" />
+        </TopBarButton>
+        <TopBarButton label="Open New Tab" onClick={() => setShowNewTab(true)}>
+          <Wallpaper className="h-4 w-4" />
+        </TopBarButton>
+      </TopBar>
 
-      {/* Now playing */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="flex gap-6 items-center w-full max-w-md">
-          <img
-            src={nowPlaying?.artworkUrl || fallbackArtwork}
-            alt={nowPlaying?.title || "Artwork"}
-            className="h-32 w-32 rounded-lg object-cover shrink-0 shadow-lg"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 mb-1">
-              {nowPlaying?.source || "—"}
-            </p>
-            <p className="text-xl font-semibold leading-tight truncate">
-              {nowPlaying?.title || "Nothing playing"}
-            </p>
-            <p className="text-sm text-slate-400 truncate mt-0.5">
-              {nowPlaying?.artist || "—"}
-            </p>
-            <p className="text-xs text-slate-600 truncate mt-0.5">
-              {nowPlaying?.album || ""}
-            </p>
-            <div className="mt-4 h-0.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-slate-500 rounded-full transition-all duration-1000"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+      <MusicScreen nowPlaying={nowPlaying} showLyrics={showLyrics} />
 
       {settingsPanel}
     </main>

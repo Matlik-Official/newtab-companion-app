@@ -3,8 +3,8 @@ import type { NowPlaying } from "../types/electron";
 
 const TICK_MS = 500;
 
-/** Playback progress (0–1), estimated between the player updates that arrive every few seconds. */
-export function usePlaybackProgress(nowPlaying: NowPlaying | null): number {
+/** Playback position, estimated between the player updates that arrive every few seconds. */
+export function usePlaybackProgress(nowPlaying: NowPlaying | null) {
     const [positionMs, setPositionMs] = useState(nowPlaying?.progressMs ?? 0);
 
     useEffect(() => {
@@ -17,6 +17,7 @@ export function usePlaybackProgress(nowPlaying: NowPlaying | null): number {
         return () => clearInterval(t);
     }, [nowPlaying]);
 
-    if (!nowPlaying?.durationMs) return 0;
-    return Math.min(1, Math.max(0, positionMs / nowPlaying.durationMs));
+    const durationMs = nowPlaying?.durationMs ?? 0;
+    const clampedMs = Math.min(durationMs, Math.max(0, positionMs));
+    return { positionMs: clampedMs, progress: durationMs > 0 ? clampedMs / durationMs : 0 };
 }

@@ -40,6 +40,8 @@ interface SyncedLyricsProps {
     animationDuration: number;
     enableKaraoke?: boolean;
     visibleLinesCount?: number; // <-- New configuration prop
+    className?: string;
+    lineClassName?: string;
 }
 
 export default function SyncedLyrics({
@@ -47,6 +49,8 @@ export default function SyncedLyrics({
     animationDuration,
     enableKaraoke = false,
     visibleLinesCount = 3, // <-- Easily configure defaults here (e.g. 1, 3, 5)
+    className = "h-full gap-2",
+    lineClassName = "font-semibold",
 }: SyncedLyricsProps) {
     const [lyrics, setLyrics] = useState<{ time: number; text: string }[]>([]);
     const [currentIndex, setCurrentIndex] = useState(-1);
@@ -127,7 +131,7 @@ export default function SyncedLyrics({
     const visibleLines = lyrics.slice(adjustedStartIdx, endIdx + 1);
 
     return (
-        <div className="relative h-full flex flex-col  overflow-hidden gap-2">
+        <div className={`relative flex flex-col overflow-hidden ${className}`}>
             <AnimatePresence mode="popLayout">
                 {loading ? (
                     <motion.div
@@ -165,7 +169,7 @@ export default function SyncedLyrics({
                                 }}
                                 exit={{ opacity: 0, filter: "blur(4px)" }}
                                 transition={{ duration: animationDuration, ease: [0.25, 0.1, 0.25, 1] }}
-                                className="text-md font-semibold"
+                                className={lineClassName}
                                 style={{ color: isActive ? textColor : dimColor }}
                             >
                                 {enableKaraoke && isActive

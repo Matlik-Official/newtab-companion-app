@@ -3,11 +3,11 @@ import { Mic, MicOff, Music, Search, Settings2, Shuffle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ImageTypes, NowPlaying } from '../types/electron';
 import { useOS } from '../hooks/useOS';
-import { useIdle } from '../hooks/useIdle';
 import { Button } from './ui/button';
 import ImmersiveSongData from './immersive-song-data';
 import SyncedLyrics from './synced-lyrics';
 import ImageSearch from './image-search';
+import TopBar, { TopBarButton } from './top-bar';
 import { getRandomImage } from '../lib/wallpaper-api';
 import { loadImage, type LoadedImage, type OverlayColors } from '../lib/load-image';
 
@@ -21,26 +21,8 @@ type ImmersivePlayingProps = {
     onOpenSettings: () => void;
 };
 
-function TopBarButton({ label, onClick, children }: {
-    label: string;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            className="h-8 w-8 flex items-center justify-center rounded-md text-white/80 hover:bg-white/15 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            onClick={onClick}
-            title={label}
-            aria-label={label}
-        >
-            {children}
-        </button>
-    );
-}
-
 export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings }: ImmersivePlayingProps) {
     const os = useOS();
-    const isIdle = useIdle(3_000);
 
     const refreshIntervalMs = 10_000;
     const fadeDuration = 0.7;          // image fade duration
@@ -233,47 +215,45 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
             {/* ------------------------------------------
                 TOP BAR
             ------------------------------------------- */}
-            <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-3 drag select-none z-20">
-
-                <motion.p
-                    className="text-xs font-medium"
-                    initial={{ opacity: 0 }}
-                    animate={{
-                        opacity: isAuthorVisible ? 0.4 : 0,
-                        color: authorColor === "white" ? "#ffffff" : "#000000"
-                    }}
-                    transition={{ duration: 0.6, ease: "easeInOut" }}
-                >
-                    {currentImage?.author ?? ""}
-                </motion.p>
-
-                {/* Hidden while idle, but still reachable by keyboard. */}
-                <div className={`flex items-center gap-1 rounded-lg bg-black/60 p-1 backdrop-blur-md no-drag transition-opacity duration-500 has-[:focus-visible]:opacity-100 ${isIdle ? "opacity-0" : "opacity-100"}`}>
-                    {pinnedImage && (
-                        <TopBarButton
-                            label="Resume random images"
-                            onClick={() => {
-                                setIsResuming(true);
-                                onPinImage(null);
-                            }}
-                        >
-                            <Shuffle className="h-4 w-4" />
-                        </TopBarButton>
-                    )}
-                    <TopBarButton label="Search images" onClick={() => setShowSearch(true)}>
-                        <Search className="h-4 w-4" />
+            <TopBar
+                left={
+                    <motion.p
+                        className="text-xs font-medium"
+                        initial={{ opacity: 0 }}
+                        animate={{
+                            opacity: isAuthorVisible ? 0.4 : 0,
+                            color: authorColor === "white" ? "#ffffff" : "#000000"
+                        }}
+                        transition={{ duration: 0.6, ease: "easeInOut" }}
+                    >
+                        {currentImage?.author ?? ""}
+                    </motion.p>
+                }
+            >
+                {pinnedImage && (
+                    <TopBarButton
+                        label="Resume random images"
+                        onClick={() => {
+                            setIsResuming(true);
+                            onPinImage(null);
+                        }}
+                    >
+                        <Shuffle className="h-4 w-4" />
                     </TopBarButton>
-                    <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={onToggleLyrics}>
-                        {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                    </TopBarButton>
-                    <TopBarButton label="Settings" onClick={onOpenSettings}>
-                        <Settings2 className="h-4 w-4" />
-                    </TopBarButton>
-                    <TopBarButton label="Open music screen" onClick={() => setShowNewTab(false)}>
-                        <Music className="h-4 w-4" />
-                    </TopBarButton>
-                </div>
-            </div>
+                )}
+                <TopBarButton label="Search images" onClick={() => setShowSearch(true)}>
+                    <Search className="h-4 w-4" />
+                </TopBarButton>
+                <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={onToggleLyrics}>
+                    {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                </TopBarButton>
+                <TopBarButton label="Settings" onClick={onOpenSettings}>
+                    <Settings2 className="h-4 w-4" />
+                </TopBarButton>
+                <TopBarButton label="Open music screen" onClick={() => setShowNewTab(false)}>
+                    <Music className="h-4 w-4" />
+                </TopBarButton>
+            </TopBar>
 
             <div className='absolute bottom-0 left-0 right-0 flex items-end justify-between z-10 p-4'>
                 <div className="shrink-0">
