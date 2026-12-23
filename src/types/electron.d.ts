@@ -16,6 +16,8 @@ export interface Settings {
   autostart: boolean;
   apiPort: number;
   showLyrics: boolean;
+  /** Image chosen in search. While set, it replaces the random rotation. */
+  pinnedImage: ImageTypes | null;
 }
 
 export interface ElectronAPI {

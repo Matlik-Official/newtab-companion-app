@@ -1,32 +1,45 @@
-import React, { useEffect, useState } from 'react'
-import axios from 'axios';
-import { X, Mic, MicOff } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { X, Mic, MicOff, Search, Shuffle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ImageTypes, NowPlaying } from '../types/electron';
 import { useOS } from '../hooks/useOS';
 import { Button } from './ui/button';
 import ImmersiveSongData from './immersive-song-data';
 import SyncedLyrics from './synced-lyrics';
+import ImageSearch from './image-search';
+import { getRandomImage } from '../lib/wallpaper-api';
+import { loadImage, type LoadedImage, type OverlayColors } from '../lib/load-image';
 
 type ImmersivePlayingProps = {
     setShowNewTab: React.Dispatch<React.SetStateAction<boolean>>;
     nowPlaying: NowPlaying | null;
     showLyrics: boolean;
     onToggleLyrics: () => void;
+    pinnedImage: ImageTypes | null;
+    onPinImage: (image: ImageTypes | null) => void;
 };
 
-export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics }: ImmersivePlayingProps) {
+export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics, pinnedImage, onPinImage }: ImmersivePlayingProps) {
     const os = useOS();
 
     const refreshIntervalMs = 10_000;
     const fadeDuration = 0.7;          // image fade duration
     const scaleZoom = 1.02;            // image starts/ends slightly larger
     const authorOffsetMs = 1_000;       // early fade out & late fade in timing
+    const slowLoadMs = 2_000;           // tell the user if an image takes longer than this
 
-    const [currentImage, setCurrentImage] = useState<ImageTypes>();
-    const [nextImage, setNextImage] = useState<ImageTypes>();
+    const [currentImage, setCurrentImage] = useState<LoadedImage>();
+    const [nextImage, setNextImage] = useState<LoadedImage>();
     const [isLoading, setIsLoading] = useState(false);
     const [lastSwitchAt, setLastSwitchAt] = useState<number | null>(null);
+    const [showSearch, setShowSearch] = useState(false);
+    const [isResuming, setIsResuming] = useState(false);
+    const [isSlow, setIsSlow] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const closeSearch = useCallback(() => setShowSearch(false), []);
+
+    // Identifies the latest load, so a superseded download can't replace the image.
+    const loadId = useRef(0);
 
     const [isAuthorVisible, setIsAuthorVisible] = useState(true);
     const [shouldStartImageFade, setShouldStartImageFade] = useState(false);
@@ -37,85 +50,88 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
     const [btnColor, setBtnColor] = useState<"white" | "black">("white");
     const [lyricsColor, setLyricsColor] = useState<"white" | "black">("white");
 
-    // -------------------------------------------------------
-    // Utility: Calculate luminance
-    // -------------------------------------------------------
-    function getPerceivedBrightness(r: number, g: number, b: number) {
-        return 0.299 * r + 0.587 * g + 0.114 * b;
-    }
-
-    // -------------------------------------------------------
-    // Utility: Analyze image pixel behind author text
-    // -------------------------------------------------------
-    type SamplePoint = { x: number; y: number };
-
-    // Returns "white" or "black" depending on the brightness at a given point on the image.
-    // `x`/`y` are normalized (0–1), so (0, 0) is top-left, (1, 1) is bottom-right.
-    function analyzeBackgroundAtPoint(imageUrl: string, point: SamplePoint): Promise<"white" | "black"> {
-        return new Promise((resolve) => {
-            const img = new Image();
-            img.crossOrigin = "anonymous";
-            img.src = imageUrl;
-
-            img.onload = () => {
-                const canvas = document.createElement("canvas");
-                const ctx = canvas.getContext("2d");
-                if (!ctx) return resolve("white");
-
-                canvas.width = img.width;
-                canvas.height = img.height;
-
-                ctx.drawImage(img, 0, 0);
-
-                // Sample point for the overlay
-                const sampleX = Math.round(Math.min(Math.max(point.x, 0), 1) * img.width);
-                const sampleY = Math.round(Math.min(Math.max(point.y, 0), 1) * img.height);
-
-                const { data } = ctx.getImageData(sampleX, sampleY, 1, 1);
-                const [r, g, b] = data;
-
-                const brightness = getPerceivedBrightness(r, g, b);
-                resolve(brightness < 128 ? "white" : "black");
-            };
-
-            img.onerror = () => resolve("white");
-        });
-    }
-
-    function analyzeOverlayColors(imageUrl: string) {
-        // Author text is top-left-ish, song data sits bottom-right.
-        const authorPoint = { x: 0.05, y: 0.05 };
-        const songPoint = { x: 0.1, y: 0.9 };
-        const btnPoint = { x: 0.95, y: 0.05 };
-        const lyricsPoint = { x: 0.9, y: 0.9 };
-
-        analyzeBackgroundAtPoint(imageUrl, authorPoint).then(setAuthorColor);
-        analyzeBackgroundAtPoint(imageUrl, songPoint).then(setSongDataColor);
-        analyzeBackgroundAtPoint(imageUrl, btnPoint).then(setBtnColor);
-        analyzeBackgroundAtPoint(imageUrl, lyricsPoint).then(setLyricsColor);
+    function applyOverlayColors(colors: OverlayColors) {
+        setAuthorColor(colors.author);
+        setSongDataColor(colors.song);
+        setBtnColor(colors.btn);
+        setLyricsColor(colors.lyrics);
     }
 
     // -------------------------------------------------------
     // Fetch + preload image
     // -------------------------------------------------------
     const fetchNewImage = () => {
-        if (isLoading || nextImage) return;
+        if (isLoading || nextImage || pinnedImage) return;
+        const id = ++loadId.current;
+        const onError = () => {
+            if (id === loadId.current) setIsLoading(false);
+        };
         setIsLoading(true);
 
-        axios
-            .get<ImageTypes>('https://api-wallpaper.matlikofficial.com/api/v1/random')
-            .then((res) => {
-                const preload = new Image();
-                preload.src = res.data.original_image;
-                preload.onload = () => setNextImage(res.data);
-                preload.onerror = () => setIsLoading(false);
+        getRandomImage()
+            .then((image) => {
+                if (id === loadId.current) preloadImage(image, id, onError);
             })
-            .catch(() => setIsLoading(false));
+            .catch(onError);
     };
 
+    const preloadImage = (image: ImageTypes, id: number, onError: () => void) => {
+        loadImage(image)
+            .then((loaded) => {
+                if (id === loadId.current) setNextImage(loaded);
+            })
+            .catch(onError);
+    };
+
+    // -------------------------------------------------------
+    // Show the pinned image, or go back to the random rotation
+    // -------------------------------------------------------
     useEffect(() => {
-        fetchNewImage();
-    }, []);
+        if (nextImage) return; // mid-transition; runs again once it finishes
+
+        const id = ++loadId.current;
+        setIsLoading(false);
+        setLoadFailed(false);
+        if (!pinnedImage || pinnedImage.id === currentImage?.id) return;
+
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        const load = () => preloadImage(pinnedImage, id, () => {
+            if (id !== loadId.current) return;
+            setLoadFailed(true);
+            retry = setTimeout(load, refreshIntervalMs);
+        });
+        setIsLoading(true);
+        load();
+
+        return () => clearTimeout(retry);
+    }, [pinnedImage?.id, nextImage]);
+
+    // -------------------------------------------------------
+    // Slow-loading message. Only when the user is waiting for an image:
+    // the normal rotation loads in the background and stays quiet.
+    // -------------------------------------------------------
+    const isWaiting = !nextImage && (
+        !currentImage || isResuming || (!!pinnedImage && pinnedImage.id !== currentImage.id)
+    );
+
+    useEffect(() => {
+        setIsSlow(false);
+        if (!isWaiting) return;
+        const t = setTimeout(() => setIsSlow(true), slowLoadMs);
+        return () => clearTimeout(t);
+    }, [isWaiting, pinnedImage?.id]);
+
+    useEffect(() => {
+        if (nextImage || pinnedImage) setIsResuming(false);
+    }, [nextImage, pinnedImage?.id]);
+
+    const loadingMessage = !isWaiting ? null
+        : loadFailed ? "Couldn't load the image. Trying again…"
+        : isSlow ? "Still loading the image…"
+        : null;
+
+    // Ignore downloads that finish after leaving this view.
+    useEffect(() => () => { loadId.current++; }, []);
 
     // -------------------------------------------------------
     // Image + text cinematic timing logic
@@ -128,6 +144,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
         //
         if (isFirstLoad) {
             setShouldStartImageFade(true);
+            applyOverlayColors(nextImage.colors);
             setIsAuthorVisible(true);
 
             const timeout = setTimeout(() => {
@@ -136,8 +153,6 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                 setIsLoading(false);
                 setLastSwitchAt(Date.now());
                 setIsFirstLoad(false);
-
-                analyzeOverlayColors(nextImage.original_image);
 
             }, fadeDuration * 1000);
 
@@ -156,6 +171,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
         const beforeFadeTimeout = setTimeout(() => {
 
             setShouldStartImageFade(true); // now allow fade-in
+            applyOverlayColors(nextImage.colors);
 
             // 3. Wait image fade time
             const afterFadeTimeout = setTimeout(() => {
@@ -165,8 +181,6 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                 setNextImage(undefined);
                 setIsLoading(false);
                 setLastSwitchAt(Date.now());
-
-                analyzeOverlayColors(nextImage.original_image);
 
                 // 4. Wait BEFORE showing author text again
                 setTimeout(() => {
@@ -187,7 +201,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
     // Automatic refresh timer
     // -------------------------------------------------------
     useEffect(() => {
-        if (isLoading) return;
+        if (isLoading || nextImage || pinnedImage) return;
 
         const now = Date.now();
         const elapsed = lastSwitchAt ? now - lastSwitchAt : refreshIntervalMs;
@@ -196,7 +210,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
         const t = setTimeout(fetchNewImage, wait);
         return () => clearTimeout(t);
 
-    }, [lastSwitchAt, isLoading]);
+    }, [lastSwitchAt, isLoading, nextImage, pinnedImage?.id]);
 
 
     return (
@@ -220,6 +234,33 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                 </motion.p>
 
                 <div className="flex items-center gap-1 no-drag">
+                    {pinnedImage && (
+                        <motion.button
+                            className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
+                            onClick={() => {
+                                setIsResuming(true);
+                                onPinImage(null);
+                            }}
+                            title="Resume random images"
+                            aria-label="Resume random images"
+                            animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
+                            transition={{ duration: 0.6, ease: "easeInOut" }}
+                        >
+                            <Shuffle className="h-4 w-4" />
+                        </motion.button>
+                    )}
+
+                    <motion.button
+                        className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
+                        onClick={() => setShowSearch(true)}
+                        title="Search images"
+                        aria-label="Search images"
+                        animate={{ color: authorColor === "white" ? "#ffffff" : "#000000" }}
+                        transition={{ duration: 0.6, ease: "easeInOut" }}
+                    >
+                        <Search className="h-4 w-4" />
+                    </motion.button>
+
                     <motion.button
                         className="h-8 w-8 flex items-center justify-center pointer-events-auto opacity-30 hover:opacity-70 transition-opacity"
                         onClick={onToggleLyrics}
@@ -295,6 +336,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                         .map((img) => (
                             <motion.img
                                 key={img!.id}
+                                crossOrigin={img!.crossOrigin}
                                 src={img!.original_image}
                                 alt=""
                                 className="absolute inset-0 h-full w-full object-cover"
@@ -306,6 +348,33 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                         ))}
                 </AnimatePresence>
             </div>
+
+            <div role="status" className="absolute inset-x-0 bottom-6 z-20 flex justify-center pointer-events-none">
+                <AnimatePresence>
+                    {loadingMessage && (
+                        <motion.p
+                            className="rounded-full bg-black/60 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.3, ease: "easeInOut" }}
+                        >
+                            {loadingMessage}
+                        </motion.p>
+                    )}
+                </AnimatePresence>
+            </div>
+
+            {showSearch && (
+                <ImageSearch
+                    selectedId={pinnedImage?.id ?? null}
+                    onSelect={(image) => {
+                        onPinImage(image);
+                        closeSearch();
+                    }}
+                    onClose={closeSearch}
+                />
+            )}
         </main>
     );
 }

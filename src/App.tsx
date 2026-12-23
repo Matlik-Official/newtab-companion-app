@@ -98,7 +98,7 @@ export default function App() {
     if (updated) setSettings(updated);
   };
 
-  const updateSetting = async (key: keyof Settings, value: string) => {
+  const updateSetting = async <K extends keyof Settings>(key: K, value: Settings[K]) => {
     if (!settings) return;
     const updated = await api?.updateSettings?.({ [key]: value });
     if (updated) setSettings(updated);
@@ -124,6 +124,8 @@ export default function App() {
       nowPlaying={nowPlaying}
       showLyrics={settings?.showLyrics ?? true}
       onToggleLyrics={() => toggleSetting("showLyrics")}
+      pinnedImage={settings?.pinnedImage ?? null}
+      onPinImage={(image) => updateSetting("pinnedImage", image)}
     />
   ) : (
     <main className="min-h-screen bg-slate-950 text-slate-50 flex flex-col">

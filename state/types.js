@@ -18,6 +18,7 @@
  * @property {boolean} autostart
  * @property {number} apiPort
  * @property {boolean} showLyrics
+ * @property {object|null} pinnedImage
  */
 
 /** @type {NowPlaying} */
@@ -40,4 +41,5 @@ export const defaultSettings = {
   autostart: false,
   apiPort: 8787,
   showLyrics: true,
+  pinnedImage: null,
 };
