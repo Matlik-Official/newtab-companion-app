@@ -375,7 +375,7 @@ async function bootstrap() {
   settingsStore = createSettingsStore({ storageDir, eventBus });
   await settingsStore.load();
 
-  apiServer = createApiServer({ eventBus, nowPlayingStore, settingsStore });
+  apiServer = createApiServer({ eventBus, nowPlayingStore });
 
   const engine = createPlaybackEngine({
     services,

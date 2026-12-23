@@ -3,39 +3,53 @@ import express from "express";
 import { WebSocketServer } from "ws";
 import { EVENTS } from "../state/events.js";
 
-export function createApiServer({ eventBus, nowPlayingStore, settingsStore }) {
+// Only reachable from this computer.
+const HOST = "127.0.0.1";
+
+// Websites that may read what's playing.
+const ALLOWED_ORIGINS = new Set([
+  "https://newtab.matlikofficial.com",
+  // The New Tab site in local development
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]);
+
+/**
+ * Browsers always send Origin on cross-site requests and WebSockets, so an
+ * unknown one is a website we don't trust. Checking Host stops a site from
+ * pointing its own domain at 127.0.0.1 to look like the same origin.
+ */
+function isAllowed(req) {
+  const { origin, host = "" } = req.headers;
+  const hostname = host.replace(/:\d+$/, "");
+  if (hostname !== "127.0.0.1" && hostname !== "localhost") return false;
+  return !origin || ALLOWED_ORIGINS.has(origin);
+}
+
+export function createApiServer({ eventBus, nowPlayingStore }) {
   const app = express();
-  app.use(express.json());
 
   //
-  // BASIC CORS
+  // ACCESS CHECK + CORS
   //
   app.use((req, res, next) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Vary", "Origin");
+    if (!isAllowed(req)) return res.sendStatus(403);
+    if (req.headers.origin) {
+      res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+      res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    }
     if (req.method === "OPTIONS") return res.sendStatus(204);
     next();
   });
 
   //
   // STANDARD HTTP API ROUTES
+  // Settings are deliberately not exposed: they include the Cider token.
   //
   app.get("/api/now-playing", (_req, res) => {
     res.json(nowPlayingStore.get());
-  });
-
-  app.get("/api/settings", async (_req, res) => {
-    res.json(await settingsStore.get());
-  });
-  
-  app.get("/api/widget", async (_req, res) => {
-    res.send(`<p style="color: red;">haha</p>`);
-  });
-
-  app.post("/api/settings", async (req, res) => {
-    const updated = await settingsStore.update(req.body || {});
-    res.json(updated);
   });
 
   //
@@ -91,6 +105,12 @@ export function createApiServer({ eventBus, nowPlayingStore, settingsStore }) {
   // FIXED & ROBUST UPGRADE HANDLER
   //
   server.on("upgrade", (req, socket, head) => {
+    if (!isAllowed(req)) {
+      console.warn("[ws] rejected origin:", req.headers.origin);
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+
     const { pathname } = new URL(req.url, "http://localhost");
     console.log("[ws] upgrade request:", pathname);
 
@@ -145,7 +165,7 @@ export function createApiServer({ eventBus, nowPlayingStore, settingsStore }) {
   //
   return {
     async start(port) {
-      await new Promise((resolve) => server.listen(port, resolve));
+      await new Promise((resolve) => server.listen(port, HOST, resolve));
       console.log(`[api] server started on port ${port}`);
       return port;
     },
