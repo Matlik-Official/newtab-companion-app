@@ -1,6 +1,8 @@
 import axios from "axios";
 
 const API_BASE = process.env.CIDER_API_BASE || "http://localhost:10767/api/v1";
+// Positions read closer together than this are too close to compare.
+const MIN_COMPARE_MS = 1000;
 const debug = (...args) => {
   if (process.env.CIDER_DEBUG === "1") {
     console.log("[cider]", ...args);
@@ -23,17 +25,45 @@ function mapNowPlaying(info = {}) {
     artworkUrl,
     progressMs,
     durationMs,
-    isPlaying: info.remainingTime ? info.remainingTime > 0 : true,
     source: "cider"
   };
 }
 
 export function createCiderService({ getToken } = {}) {
-  async function fetchNowPlaying() {
-    const url = `${API_BASE}/playback/now-playing`;
+  // Last position seen, used to spot a pause when Cider doesn't report one.
+  let last = null;
+
+  async function get(path) {
     const token = typeof getToken === "function" ? await getToken() : "";
     const headers = token ? { apptoken: token } : {};
-    const resp = await axios.get(url, { timeout: 500, headers });
+    return axios.get(`${API_BASE}/playback/${path}`, { timeout: 500, headers });
+  }
+
+  /** @returns {Promise<boolean|null>} null if Cider gives no usable answer */
+  async function fetchIsPlaying() {
+    try {
+      const resp = await get("is-playing");
+      return typeof resp.data?.is_playing === "boolean" ? resp.data.is_playing : null;
+    } catch (err) {
+      debug("is-playing failed", err?.message || err);
+      return null;
+    }
+  }
+
+  /** A song whose position hasn't moved since the previous poll is paused. */
+  function isPositionMoving({ title, artist, progressMs }) {
+    const now = Date.now();
+    const key = `${title}|${artist}`;
+    if (last?.key !== key) {
+      last = { key, progressMs, at: now, moving: true };
+    } else if (now - last.at >= MIN_COMPARE_MS) {
+      last = { key, progressMs, at: now, moving: progressMs !== last.progressMs };
+    }
+    return last.moving;
+  }
+
+  async function fetchNowPlaying() {
+    const resp = await get("now-playing");
     if (resp.data?.status !== "ok" || !resp.data?.info) {
       debug("unexpected response", resp.data);
       return null;
@@ -54,7 +84,10 @@ export function createCiderService({ getToken } = {}) {
     },
     async getNowPlaying() {
       try {
-        return await fetchNowPlaying();
+        const [np, reported] = await Promise.all([fetchNowPlaying(), fetchIsPlaying()]);
+        if (!np) return null;
+        const moving = isPositionMoving(np);
+        return { ...np, isPlaying: reported ?? moving };
       } catch (err) {
         debug("getNowPlaying failed", err?.message || err);
         return null;
