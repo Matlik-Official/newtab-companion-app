@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Now playing overlay</title>
+    <link rel="stylesheet" href="/overlay/overlay.css" />
+  </head>
+  <body>
+    <main id="overlay">
+      <div id="backdrop"></div>
+      <section class="now">
+        <div id="cover" class="cover"></div>
+        <div class="details">
+          <div id="text" class="text">
+            <p id="title" class="title"><span></span></p>
+            <p id="artist" class="artist"></p>
+          </div>
+          <div class="progress">
+            <span id="elapsed"></span>
+            <div class="track"><div id="bar"></div></div>
+            <span id="total"></span>
+          </div>
+        </div>
+      </section>
+      <section id="recent" class="recent" hidden>
+        <h2>Recently played</h2>
+        <ul id="songs"></ul>
+      </section>
+    </main>
+    <script src="/overlay/overlay.js"></script>
+  </body>
+</html>

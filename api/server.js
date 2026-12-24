@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import http from "node:http";
 import express from "express";
 import { WebSocketServer } from "ws";
@@ -23,10 +24,34 @@ function isAllowed(req) {
   const { origin, host = "" } = req.headers;
   const hostname = host.replace(/:\d+$/, "");
   if (hostname !== "127.0.0.1" && hostname !== "localhost") return false;
-  return !origin || ALLOWED_ORIGINS.has(origin);
+  return !origin || isOwnPage(req) || ALLOWED_ORIGINS.has(origin);
 }
 
-export function createApiServer({ eventBus, nowPlayingStore }) {
+/** The streamer overlay, which this server serves itself. */
+function isOwnPage({ headers }) {
+  return headers.origin === `http://${headers.host}`;
+}
+
+// Read up front, so a request never depends on where the packaged app keeps its files.
+const overlayFile = (name) =>
+  fs.readFileSync(new URL(`./overlay/${name}`, import.meta.url), "utf8");
+
+const OVERLAY_FILES = {
+  "/overlay": { type: "html", body: overlayFile("overlay.html") },
+  "/overlay/overlay.css": { type: "css", body: overlayFile("overlay.css") },
+  "/overlay/overlay.js": { type: "js", body: overlayFile("overlay.js") }
+};
+
+const OVERLAY_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src https: http: data:",
+  "connect-src 'self' ws://127.0.0.1:* ws://localhost:*",
+  "frame-ancestors 'none'"
+].join("; ");
+
+export function createApiServer({ eventBus, nowPlayingStore, historyStore }) {
   const app = express();
 
   //
@@ -53,6 +78,18 @@ export function createApiServer({ eventBus, nowPlayingStore }) {
   });
 
   //
+  // STREAMER OVERLAY (browser source for OBS and similar)
+  //
+  for (const [path, { type, body }] of Object.entries(OVERLAY_FILES)) {
+    app.get(path, (_req, res) => {
+      res.setHeader("Content-Security-Policy", OVERLAY_CSP);
+      // Otherwise OBS can keep showing the page from before an app update.
+      res.setHeader("Cache-Control", "no-store");
+      res.type(type).send(body);
+    });
+  }
+
+  //
   // HTTP SERVER WRAPPER
   //
   const server = http.createServer(app);
@@ -60,15 +97,24 @@ export function createApiServer({ eventBus, nowPlayingStore }) {
   //
   // ALL WEBSOCKET ENDPOINT DEFINITIONS
   //
+  const nowPlayingMessage = (payload) => ({ type: "now-playing", payload });
+  let updatedAt = Date.now();
+  // The song history goes to the overlay only, not to websites.
+  const overlayMessage = (payload) => ({
+    nowPlaying: { ...payload, ageMs: Date.now() - updatedAt },
+    recent: historyStore.get()
+  });
+
   const socketDefs = [
-    { path: "/ws", server: new WebSocketServer({ noServer: true }) },
-    { path: "/api/now-playing/ws", server: new WebSocketServer({ noServer: true }) }
+    { path: "/ws", message: nowPlayingMessage, server: new WebSocketServer({ noServer: true }) },
+    { path: "/api/now-playing/ws", message: nowPlayingMessage, server: new WebSocketServer({ noServer: true }) },
+    { path: "/overlay/ws", message: overlayMessage, ownPageOnly: true, server: new WebSocketServer({ noServer: true }) }
   ];
 
   //
   // ATTACH WS LOGIC (connection + initial send)
   //
-  socketDefs.forEach(({ path: wsPath, server: wss }) => {
+  socketDefs.forEach(({ path: wsPath, message, server: wss }) => {
     wss.on("error", (err) => {
       console.warn(`[ws] server error on ${wsPath}`, err?.message || err);
     });
@@ -93,8 +139,7 @@ export function createApiServer({ eventBus, nowPlayingStore }) {
       // SEND INITIAL PAYLOAD IMMEDIATELY
       //
       try {
-        const payload = nowPlayingStore.get();
-        client.send(JSON.stringify({ type: "now-playing", payload }));
+        client.send(JSON.stringify(message(nowPlayingStore.get())));
       } catch (err) {
         console.warn("[ws] initial send failed", err);
       }
@@ -122,6 +167,12 @@ export function createApiServer({ eventBus, nowPlayingStore }) {
       return;
     }
 
+    if (match.ownPageOnly && !isOwnPage(req)) {
+      console.warn("[ws] rejected origin:", req.headers.origin);
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+
     match.server.handleUpgrade(req, socket, head, (ws) => {
       match.server.emit("connection", ws, req);
     });
@@ -131,9 +182,11 @@ export function createApiServer({ eventBus, nowPlayingStore }) {
   // BROADCAST NOW-PLAYING UPDATES
   //
   function broadcast(payload) {
-    const data = JSON.stringify({ type: "now-playing", payload });
+    updatedAt = Date.now();
 
-    socketDefs.forEach(({ server: wss }) => {
+    socketDefs.forEach(({ message, server: wss }) => {
+      if (wss.clients.size === 0) return;
+      const data = JSON.stringify(message(payload));
       wss.clients.forEach((client) => {
         if (client.readyState === client.OPEN) {
           client.send(data);

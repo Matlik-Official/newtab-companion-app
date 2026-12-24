@@ -9,6 +9,7 @@ import { startSpotifyAuth } from "../../services/spotifyAuth.js";
 import { clearTokens, hasTokens } from "../../services/spotifyTokens.js";
 import { createPlaybackEngine } from "../../state/engine.js";
 import { eventBus, EVENTS } from "../../state/events.js";
+import { createHistoryStore } from "../../state/historyStore.js";
 import { createNowPlayingStore } from "../../state/nowPlayingStore.js";
 import { createSettingsStore } from "../../state/settingsStore.js";
 import updater from "electron-updater";
@@ -43,6 +44,8 @@ let trafficLightsState = {
   position: { x: 22, y: 28 },
 };
 const nowPlayingStore = createNowPlayingStore(eventBus);
+// Created before the API server, so the history is up to date when it broadcasts.
+const historyStore = createHistoryStore(eventBus);
 const spotify = createSpotifyService();
 const cider = createCiderService({ getToken: async () => (await settingsStore?.get())?.ciderToken ?? "" });
 const services = [spotify, cider];
@@ -377,7 +380,7 @@ async function bootstrap() {
   settingsStore = createSettingsStore({ storageDir, eventBus });
   await settingsStore.load();
 
-  apiServer = createApiServer({ eventBus, nowPlayingStore });
+  apiServer = createApiServer({ eventBus, nowPlayingStore, historyStore });
 
   const engine = createPlaybackEngine({
     services,

@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useState } from "react";
 import type { Settings, SpotifyStatus } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { TopBarButton } from "./top-bar";
@@ -87,6 +88,50 @@ function Choice<T extends string>({ label, value, options, onChange }: {
     );
 }
 
+const OVERLAY_SIZES = [
+    { value: "bar", label: "Bar", dimensions: "520 × 120" },
+    { value: "card", label: "Card", dimensions: "320 × 430" },
+    { value: "list", label: "Bar + recent songs", dimensions: "520 × 320" },
+] as const;
+
+type OverlaySize = (typeof OVERLAY_SIZES)[number]["value"];
+
+/** Link to the overlay page that the app serves, for a browser source in OBS. */
+function OverlaySettings({ port }: { port: number }) {
+    const [size, setSize] = useState<OverlaySize>("bar");
+    const [copied, setCopied] = useState(false);
+    const url = `http://127.0.0.1:${port}/overlay?size=${size}`;
+    const { dimensions } = OVERLAY_SIZES.find((option) => option.value === size)!;
+
+    async function copy() {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    }
+
+    return (
+        <>
+            <Row label="Style" sub="Hidden while nothing is playing">
+                <Choice
+                    label="Overlay style"
+                    value={size}
+                    options={[...OVERLAY_SIZES]}
+                    onChange={(next) => {
+                        setSize(next);
+                        setCopied(false);
+                    }}
+                />
+            </Row>
+            <Row label="Browser source" sub={`Add this link in OBS and set the size to ${dimensions}. Start this app before OBS`}>
+                <div className="flex gap-2">
+                    <ActionButton label="Preview" onClick={() => window.electronAPI?.openExternal(url)} />
+                    <ActionButton label={copied ? "Copied" : "Copy link"} onClick={copy} />
+                </div>
+            </Row>
+        </>
+    );
+}
+
 function Divider() {
     return <div className="h-px bg-white/10" />;
 }
@@ -101,7 +146,7 @@ export default function SettingsPanel({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={onClose}>
-            <div role="dialog" aria-label="Settings" className="w-full max-w-xl rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-label="Settings" className="flex max-h-[95vh] w-full max-w-xl flex-col rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
 
                 <div className="flex items-center justify-between py-2 pl-4 pr-2 select-none">
                     <span className="text-base font-bold">Settings</span>
@@ -115,7 +160,7 @@ export default function SettingsPanel({
 
                 <Divider />
 
-                <div className="px-4 py-1">
+                <div className="min-h-0 overflow-y-auto px-4 py-1 [scrollbar-color:rgb(255_255_255/0.3)_transparent]">
 
                     {/* Music */}
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Music</p>
@@ -162,6 +207,12 @@ export default function SettingsPanel({
                     <Row label="Lyrics">
                         <Toggle label="Lyrics" on={settings.showLyrics} onToggle={() => onToggleSetting("showLyrics")} />
                     </Row>
+
+                    <Divider />
+
+                    {/* Overlay */}
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Streamer overlay</p>
+                    <OverlaySettings port={settings.apiPort} />
 
                     <Divider />
 
