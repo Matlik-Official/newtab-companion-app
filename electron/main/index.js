@@ -241,7 +241,9 @@ async function refreshTrayMenu() {
   // Like the playback engine, preferSpotify alone decides the preferred player.
   const playerStatus = (id, preferred) =>
     np?.source === id ? "Active" : preferred ? "Preferred" : "Fallback";
-  const spotifyStatus = playerStatus("spotify", !!settings?.preferSpotify);
+  const spotifyStatus = spotify.getProblem()
+    ? "No access"
+    : playerStatus("spotify", !!settings?.preferSpotify);
   const ciderStatus = playerStatus("cider", !settings?.preferSpotify);
 
   const contextMenu = Menu.buildFromTemplate([
@@ -436,7 +438,10 @@ async function bootstrap() {
     return tokens;
   });
   ipcMain.handle("spotify:status", async () => {
-    return { connected: await hasTokens() };
+    const connected = await hasTokens();
+    // Ask Spotify now: it isn't polled while Cider is playing.
+    if (connected) await spotify.getNowPlaying();
+    return { connected, problem: connected ? spotify.getProblem() : null };
   });
   ipcMain.handle("spotify:logout", async () => {
     await clearTokens();

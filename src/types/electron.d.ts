@@ -20,13 +20,19 @@ export interface Settings {
   pinnedImage: ImageTypes | null;
 }
 
+export interface SpotifyStatus {
+  connected: boolean;
+  /** Set when Spotify refuses the app even though the user is logged in. */
+  problem: "owner-premium" | "refused" | null;
+}
+
 export interface ElectronAPI {
   ping: () => Promise<string>;
   getSettings: () => Promise<Settings>;
   updateSettings: (payload: Partial<Settings>) => Promise<Settings>;
   getNowPlaying: () => Promise<NowPlaying>;
   startSpotifyLogin: () => Promise<{ accessToken: string; refreshToken?: string; expiresAt?: number }>;
-  spotifyStatus: () => Promise<{ connected: boolean }>;
+  spotifyStatus: () => Promise<SpotifyStatus>;
   spotifyLogout: () => Promise<{ ok: boolean }>;
   appVersion: () => Promise<string>;
   checkForUpdates: () => Promise<{ ok: boolean; info?: unknown; message?: string }>;

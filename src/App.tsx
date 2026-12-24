@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Mic, MicOff, Settings2, Wallpaper } from "lucide-react";
-import type { NowPlaying, Settings } from "./types/electron";
+import type { NowPlaying, Settings, SpotifyStatus } from "./types/electron";
 import { useOS } from "./hooks/useOS";
 import ImmersiveScreenSaver from "./components/immersive-screen-saver";
 import MusicScreen, { MusicBackdrop } from "./components/music-screen";
@@ -11,7 +11,7 @@ export default function App() {
   const api = window.electronAPI;
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [spotifyConnected, setSpotifyConnected] = useState(false);
+  const [spotifyStatus, setSpotifyStatus] = useState<SpotifyStatus>({ connected: false, problem: null });
   const [showSettings, setShowSettings] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [updatePhase, setUpdatePhase] = useState("idle");
@@ -26,7 +26,6 @@ export default function App() {
     api.getSettings().then(setSettings);
     api.getNowPlaying().then(setNowPlaying);
     api.appVersion?.().then((v) => setAppVersion(v || null));
-    api.spotifyStatus?.().then((s) => setSpotifyConnected(!!s?.connected));
 
     const offUpdate = api.onUpdateStatus?.((data: any) => {
       if (!data) return;
@@ -53,6 +52,14 @@ export default function App() {
     const offSettings = api.onSettingsUpdated?.((data) => setSettings(data));
     return () => { offNowPlaying?.(); offSettings?.(); offUpdate?.(); };
   }, [api]);
+
+  // Check on start and again each time Settings opens, since access can change.
+  useEffect(() => {
+    if (!api) return;
+    let current = true;
+    api.spotifyStatus?.().then((s) => { if (current) setSpotifyStatus(s); });
+    return () => { current = false; };
+  }, [api, showSettings]);
 
   useEffect(() => {
     if (!api) return;
@@ -114,12 +121,12 @@ export default function App() {
     const np = await api?.getNowPlaying?.();
     if (np) setNowPlaying(np);
     const st = await api?.spotifyStatus?.();
-    setSpotifyConnected(!!st?.connected);
+    if (st) setSpotifyStatus(st);
   };
 
   const handleSpotifyDisconnect = async () => {
     await api?.spotifyLogout?.();
-    setSpotifyConnected(false);
+    setSpotifyStatus({ connected: false, problem: null });
     setNowPlaying((prev) => (prev?.source === "spotify" ? null : prev));
   };
 
@@ -128,7 +135,7 @@ export default function App() {
       onClose={() => setShowSettings(false)}
       settings={settings}
       appVersion={appVersion}
-      spotifyConnected={spotifyConnected}
+      spotifyStatus={spotifyStatus}
       updatePhase={updatePhase}
       updateStatus={updateStatus}
       onToggleSetting={toggleSetting}

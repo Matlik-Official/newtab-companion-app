@@ -8,9 +8,24 @@ const debug = (...args) => {
   }
 };
 
+/**
+ * Spotify answers 403 when it won't serve the app at all, for example when the
+ * app's owner has no Premium. Logging in again doesn't help.
+ * @returns {"owner-premium" | "refused"}
+ */
+function refusalReason(data) {
+  const message = typeof data === "string" ? data : data?.error?.message || "";
+  return /premium/i.test(message) && /owner/i.test(message) ? "owner-premium" : "refused";
+}
+
 export function createSpotifyService() {
+  let problem = null;
+  let lastFailure = null;
+
   return {
     id: "spotify",
+    /** Why Spotify is refusing the app, or null if it isn't. */
+    getProblem: () => problem,
     async isAvailable() {
       const hasCreds = await hasTokens();
       debug("token check", hasCreds ? "found" : "missing");
@@ -32,9 +47,12 @@ export function createSpotifyService() {
         const resp = await axios.get(
           "https://api.spotify.com/v1/me/player/currently-playing",
           {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { Authorization: `Bearer ${token}` },
+            timeout: 10_000
           }
         );
+        problem = null;
+        lastFailure = null;
         if (resp.status === 204) {
           debug("no content (nothing playing)");
           return null;
@@ -54,7 +72,14 @@ export function createSpotifyService() {
         };
       } catch (err) {
         const status = err?.response?.status;
-        console.warn("[spotify] getNowPlaying failed", status, err?.response?.data);
+        // Offline or a server error says nothing about access, so keep the last answer.
+        if (status === 403) problem = refusalReason(err.response.data);
+        // This runs every few seconds: only log when the failure changes.
+        const failure = String(status ?? err?.code);
+        if (failure !== lastFailure) {
+          console.warn("[spotify] getNowPlaying failed", failure, err?.response?.data);
+          lastFailure = failure;
+        }
         return null;
       }
     }

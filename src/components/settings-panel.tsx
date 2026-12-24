@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import type { Settings } from "../types/electron";
+import type { Settings, SpotifyStatus } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { TopBarButton } from "./top-bar";
 
@@ -7,7 +7,7 @@ type Props = {
     onClose: () => void;
     settings: Settings;
     appVersion: string | null;
-    spotifyConnected: boolean;
+    spotifyStatus: SpotifyStatus;
     updatePhase: string;
     updateStatus: string | null;
     onToggleSetting: (key: keyof Settings) => void;
@@ -19,6 +19,13 @@ type Props = {
     onDownloadUpdate: () => void;
     onInstallUpdate: () => void;
 };
+
+function spotifyLabel({ connected, problem }: SpotifyStatus) {
+    if (!connected) return "Not connected";
+    if (problem === "owner-premium") return "Spotify is refusing access: this app's owner needs Premium";
+    if (problem) return "Spotify is refusing access to this app";
+    return "Connected";
+}
 
 function Row({ label, sub, children }: { label: string; sub?: string; children?: React.ReactNode }) {
     return (
@@ -85,7 +92,7 @@ function Divider() {
 }
 
 export default function SettingsPanel({
-    onClose, settings, appVersion, spotifyConnected,
+    onClose, settings, appVersion, spotifyStatus,
     updatePhase, updateStatus,
     onToggleSetting, onUpdateSetting, onPreferredPlayerChange, onSpotifyConnect, onSpotifyDisconnect,
     onCheckForUpdates, onDownloadUpdate, onInstallUpdate,
@@ -112,9 +119,9 @@ export default function SettingsPanel({
 
                     {/* Music */}
                     <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Music</p>
-                    <Row label="Spotify" sub={spotifyConnected ? "Connected" : "Not connected"}>
+                    <Row label="Spotify" sub={spotifyLabel(spotifyStatus)}>
                         <div className="flex gap-2">
-                            {!spotifyConnected ? (
+                            {!spotifyStatus.connected ? (
                                 <ActionButton label="Connect" onClick={onSpotifyConnect} />
                             ) : (
                                 <>
