@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { Mic, MicOff, Settings2, Wallpaper } from "lucide-react";
-import type { NowPlaying, Settings, SpotifyStatus } from "./types/electron";
+import { useCallback, useEffect, useState } from "react";
+import { Mic, MicOff, Settings2, Trophy, Wallpaper } from "lucide-react";
+import type { Achievements, AchievementsUpdate, Badge, BadgeGroup, NowPlaying, Settings, SpotifyStatus } from "./types/electron";
 import { useOS } from "./hooks/useOS";
 import ImmersiveScreenSaver from "./components/immersive-screen-saver";
 import MusicScreen, { MusicBackdrop } from "./components/music-screen";
 import TopBar, { TopBarButton } from "./components/top-bar";
 import SettingsPanel from "./components/settings-panel";
+import BadgesPanel from "./components/badges-panel";
+import BadgeToast from "./components/badge-toast";
 
 export default function App() {
   const api = window.electronAPI;
@@ -13,6 +15,11 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [spotifyStatus, setSpotifyStatus] = useState<SpotifyStatus>({ connected: false, problem: null });
   const [showSettings, setShowSettings] = useState(false);
+  const [achievements, setAchievements] = useState<Achievements | null>(null);
+  const [showBadges, setShowBadges] = useState(false);
+  const [badgesTab, setBadgesTab] = useState<BadgeGroup["id"]>("music");
+  // Unlocked badges waiting to be announced, one at a time.
+  const [newBadges, setNewBadges] = useState<Badge[]>([]);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [updatePhase, setUpdatePhase] = useState("idle");
   const [appVersion, setAppVersion] = useState<string | null>(null);
@@ -21,10 +28,17 @@ export default function App() {
   const [trafficLightPosition, setTrafficLightPosition] = useState<{ x: number; y: number } | null>({ x: 28, y: 28 });
   const os = useOS();
 
+  const showAchievements = useCallback(({ unlocked, ...data }: AchievementsUpdate) => {
+    setAchievements(data);
+    const badges = data.groups.flatMap((group) => group.badges);
+    setNewBadges((prev) => [...prev, ...badges.filter((badge) => unlocked.includes(badge.id))]);
+  }, []);
+
   useEffect(() => {
     if (!api) return;
     api.getSettings().then(setSettings);
     api.getNowPlaying().then(setNowPlaying);
+    api.getAchievements().then(showAchievements);
     api.appVersion?.().then((v) => setAppVersion(v || null));
 
     const offUpdate = api.onUpdateStatus?.((data: any) => {
@@ -50,7 +64,8 @@ export default function App() {
 
     const offNowPlaying = api.onNowPlaying?.((data) => setNowPlaying(data));
     const offSettings = api.onSettingsUpdated?.((data) => setSettings(data));
-    return () => { offNowPlaying?.(); offSettings?.(); offUpdate?.(); };
+    const offAchievements = api.onAchievements?.(showAchievements);
+    return () => { offNowPlaying?.(); offSettings?.(); offUpdate?.(); offAchievements?.(); };
   }, [api]);
 
   // Check on start and again each time Settings opens, since access can change.
@@ -130,6 +145,44 @@ export default function App() {
     setNowPlaying((prev) => (prev?.source === "spotify" ? null : prev));
   };
 
+  const showNextBadge = useCallback(() => setNewBadges((prev) => prev.slice(1)), []);
+  const openBadges = () => {
+    setNewBadges([]);
+    api?.reportActivity?.("badges-opened");
+    // App progress changes without an update, so get the latest.
+    api?.getAchievements?.().then(showAchievements);
+    setShowSettings(false);
+    setShowBadges(true);
+  };
+
+  /** Opens the tab with the badge that was just announced. */
+  const openNewBadge = () => {
+    const group = achievements?.groups.find(({ badges }) => badges.some(({ id }) => id === newBadges[0]?.id));
+    if (group) setBadgesTab(group.id);
+    openBadges();
+  };
+
+  const clearActivity = async () => {
+    const cleared = await api?.clearActivity?.();
+    if (cleared) setAchievements(cleared);
+    setNewBadges([]);
+  };
+
+  const badges = (
+    <>
+      <BadgeToast badge={newBadges[0] ?? null} sound={settings?.badgeSound ?? false} onDone={showNextBadge} onOpen={openNewBadge} />
+      {showBadges && achievements && (
+        <BadgesPanel
+          achievements={achievements}
+          isSaving={settings?.saveActivity ?? true}
+          tab={badgesTab}
+          onTabChange={setBadgesTab}
+          onClose={() => setShowBadges(false)}
+        />
+      )}
+    </>
+  );
+
   const settingsPanel = showSettings && settings && (
     <SettingsPanel
       onClose={() => setShowSettings(false)}
@@ -143,6 +196,9 @@ export default function App() {
       onPreferredPlayerChange={setPreferredPlayer}
       onSpotifyConnect={handleSpotifyConnect}
       onSpotifyDisconnect={handleSpotifyDisconnect}
+      songCount={achievements?.songCount ?? 0}
+      onVersionClick={() => api?.reportActivity?.("version-clicked")}
+      onClearActivity={clearActivity}
       onCheckForUpdates={() => {
         setUpdatePhase("checking");
         setUpdateStatus(null);
@@ -174,8 +230,10 @@ export default function App() {
         pinnedImage={settings?.pinnedImage ?? null}
         onPinImage={(image) => updateSetting("pinnedImage", image)}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenBadges={openBadges}
       />
       {settingsPanel}
+      {badges}
     </>
   ) : (
     <main className="relative h-screen overflow-hidden bg-slate-950 text-slate-50 flex flex-col">
@@ -194,6 +252,9 @@ export default function App() {
         <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={() => toggleSetting("showLyrics")}>
           {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
         </TopBarButton>
+        <TopBarButton label="Badges" onClick={openBadges}>
+          <Trophy className="h-4 w-4" />
+        </TopBarButton>
         <TopBarButton label="Settings" onClick={() => setShowSettings(true)}>
           <Settings2 className="h-4 w-4" />
         </TopBarButton>
@@ -205,6 +266,7 @@ export default function App() {
       <MusicScreen nowPlaying={nowPlaying} showLyrics={showLyrics} />
 
       {settingsPanel}
+      {badges}
     </main>
   );
 }

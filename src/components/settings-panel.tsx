@@ -1,8 +1,9 @@
-import { X } from "lucide-react";
+import { Music, Radio, SlidersHorizontal, Trophy, X } from "lucide-react";
 import { useState } from "react";
 import type { Settings, SpotifyStatus } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { TopBarButton } from "./top-bar";
+import Tabs, { type Tab } from "./ui/tabs";
 
 type Props = {
     onClose: () => void;
@@ -16,6 +17,9 @@ type Props = {
     onPreferredPlayerChange: (player: "spotify" | "cider") => void;
     onSpotifyConnect: () => void;
     onSpotifyDisconnect: () => void;
+    songCount: number;
+    onVersionClick: () => void;
+    onClearActivity: () => void;
     onCheckForUpdates: () => void;
     onDownloadUpdate: () => void;
     onInstallUpdate: () => void;
@@ -111,7 +115,7 @@ function OverlaySettings({ port }: { port: number }) {
 
     return (
         <>
-            <Row label="Style" sub="Hidden while nothing is playing">
+            <Row label="Overlay style" sub="Hidden while nothing is playing">
                 <Choice
                     label="Overlay style"
                     value={size}
@@ -122,7 +126,7 @@ function OverlaySettings({ port }: { port: number }) {
                     }}
                 />
             </Row>
-            <Row label="Browser source" sub={`Add this link in OBS and set the size to ${dimensions}. Start this app before OBS`}>
+            <Row label="Overlay link" sub={`Add this link as a browser source in OBS and set the size to ${dimensions}. Start this app before OBS`}>
                 <div className="flex gap-2">
                     <ActionButton label="Preview" onClick={() => window.electronAPI?.openExternal(url)} />
                     <ActionButton label={copied ? "Copied" : "Copy link"} onClick={copy} />
@@ -132,111 +136,139 @@ function OverlaySettings({ port }: { port: number }) {
     );
 }
 
-function Divider() {
-    return <div className="h-px bg-white/10" />;
+/** Asks again before deleting, since the songs and badges can't be brought back. */
+function ClearActivity({ onClear }: { onClear: () => void }) {
+    const [confirming, setConfirming] = useState(false);
+
+    if (!confirming) {
+        return <ActionButton label="Clear" onClick={() => setConfirming(true)} />;
+    }
+    return (
+        <div className="flex gap-2">
+            <ActionButton label="Cancel" onClick={() => setConfirming(false)} />
+            <ActionButton
+                label="Delete songs and badges"
+                danger
+                onClick={() => {
+                    setConfirming(false);
+                    onClear();
+                }}
+            />
+        </div>
+    );
 }
+
+type SettingsTab = "music" | "app" | "badges" | "streaming";
+
+const TABS: Tab<SettingsTab>[] = [
+    { id: "music", label: "Music", icon: <Music className="h-4 w-4" /> },
+    { id: "app", label: "App", icon: <SlidersHorizontal className="h-4 w-4" /> },
+    { id: "badges", label: "Badges", icon: <Trophy className="h-4 w-4" /> },
+    { id: "streaming", label: "Streaming", icon: <Radio className="h-4 w-4" /> },
+];
 
 export default function SettingsPanel({
     onClose, settings, appVersion, spotifyStatus,
     updatePhase, updateStatus,
     onToggleSetting, onUpdateSetting, onPreferredPlayerChange, onSpotifyConnect, onSpotifyDisconnect,
+    songCount, onVersionClick, onClearActivity,
     onCheckForUpdates, onDownloadUpdate, onInstallUpdate,
 }: Props) {
     useEscapeKey(onClose);
+    const [tab, setTab] = useState<SettingsTab>("music");
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={onClose}>
-            <div role="dialog" aria-label="Settings" className="flex max-h-[95vh] w-full max-w-xl flex-col rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-label="Settings" className="flex h-[400px] max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
 
-                <div className="flex items-center justify-between py-2 pl-4 pr-2 select-none">
+                <div className="flex items-center justify-between border-b border-white/10 py-2 pl-4 pr-2 select-none">
                     <span className="text-base font-bold">Settings</span>
                     <div className="flex items-center gap-3">
-                        {appVersion && <span className="text-xs text-white/70">v{appVersion}</span>}
+                        {appVersion && <button onClick={onVersionClick} className="cursor-default rounded text-xs text-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">v{appVersion}</button>}
                         <TopBarButton label="Close settings" onClick={onClose}>
                             <X className="h-4 w-4" />
                         </TopBarButton>
                     </div>
                 </div>
 
-                <Divider />
-
-                <div className="min-h-0 overflow-y-auto px-4 py-1 [scrollbar-color:rgb(255_255_255/0.3)_transparent]">
-
-                    {/* Music */}
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Music</p>
-                    <Row label="Spotify" sub={spotifyLabel(spotifyStatus)}>
-                        <div className="flex gap-2">
-                            {!spotifyStatus.connected ? (
-                                <ActionButton label="Connect" onClick={onSpotifyConnect} />
-                            ) : (
-                                <>
-                                    <ActionButton label="Reconnect" onClick={onSpotifyConnect} />
-                                    <ActionButton label="Disconnect" onClick={onSpotifyDisconnect} danger />
-                                </>
-                            )}
-                        </div>
-                    </Row>
-                    <Row label="Preferred player" sub="The other is used when this one has no song">
-                        <Choice
-                            label="Preferred player"
-                            value={settings.preferSpotify ? "spotify" : "cider"}
-                            options={[
-                                { value: "spotify", label: "Spotify" },
-                                { value: "cider", label: "Cider" },
-                            ]}
-                            onChange={onPreferredPlayerChange}
-                        />
-                    </Row>
-                    <Row label="Cider app token" sub="Required by Cider 2.x — find it in Cider → Settings → Extensions & APIs">
-                        <input
-                            type="password"
-                            value={settings.ciderToken ?? ""}
-                            onChange={(e) => onUpdateSetting("ciderToken", e.target.value)}
-                            placeholder="paste token"
-                            className="w-32 rounded-md bg-white/15 px-2.5 py-1.5 text-xs text-white placeholder-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-                        />
-                    </Row>
-
-                    <Divider />
-
-                    {/* App */}
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">App</p>
-                    <Row label="Autostart">
-                        <Toggle label="Autostart" on={settings.autostart} onToggle={() => onToggleSetting("autostart")} />
-                    </Row>
-                    <Row label="Lyrics">
-                        <Toggle label="Lyrics" on={settings.showLyrics} onToggle={() => onToggleSetting("showLyrics")} />
-                    </Row>
-                    <Row label="Match wallpaper to music" sub="Picks wallpapers in the colours of the album cover, unless you've chosen one">
-                        <Toggle label="Match wallpaper to music" on={settings.matchWallpaper} onToggle={() => onToggleSetting("matchWallpaper")} />
-                    </Row>
-
-                    <Divider />
-
-                    {/* Overlay */}
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Streamer overlay</p>
-                    <OverlaySettings port={settings.apiPort} />
-
-                    <Divider />
-
-                    {/* Updates */}
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60 mt-3 mb-0.5">Updates</p>
-                    <Row label="Software update" sub={updateStatus ?? undefined}>
-                        {updatePhase === "downloaded" ? (
-                            <ActionButton label="Restart" onClick={onInstallUpdate} />
-                        ) : updatePhase === "available" ? (
-                            <ActionButton label="Download" onClick={onDownloadUpdate} />
-                        ) : (
-                            <ActionButton
-                                label={updatePhase === "checking" ? "Checking…" : "Check"}
-                                onClick={onCheckForUpdates}
-                                disabled={updatePhase === "checking" || updatePhase === "downloading"}
-                            />
-                        )}
-                    </Row>
-
-                    <div className="pb-2" />
-                </div>
+                <Tabs label="Settings" tabs={TABS} value={tab} onChange={setTab} vertical>
+                    {tab === "music" && (
+                        <>
+                            <Row label="Spotify" sub={spotifyLabel(spotifyStatus)}>
+                                <div className="flex gap-2">
+                                    {!spotifyStatus.connected ? (
+                                        <ActionButton label="Connect" onClick={onSpotifyConnect} />
+                                    ) : (
+                                        <>
+                                            <ActionButton label="Reconnect" onClick={onSpotifyConnect} />
+                                            <ActionButton label="Disconnect" onClick={onSpotifyDisconnect} danger />
+                                        </>
+                                    )}
+                                </div>
+                            </Row>
+                            <Row label="Preferred player" sub="The other is used when this one has no song">
+                                <Choice
+                                    label="Preferred player"
+                                    value={settings.preferSpotify ? "spotify" : "cider"}
+                                    options={[
+                                        { value: "spotify", label: "Spotify" },
+                                        { value: "cider", label: "Cider" },
+                                    ]}
+                                    onChange={onPreferredPlayerChange}
+                                />
+                            </Row>
+                            <Row label="Cider app token" sub="Required by Cider 2.x — find it in Cider → Settings → Extensions & APIs">
+                                <input
+                                    type="password"
+                                    value={settings.ciderToken ?? ""}
+                                    onChange={(e) => onUpdateSetting("ciderToken", e.target.value)}
+                                    placeholder="paste token"
+                                    className="w-32 rounded-md bg-white/15 px-2.5 py-1.5 text-xs text-white placeholder-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                                />
+                            </Row>
+                        </>
+                    )}
+                    {tab === "app" && (
+                        <>
+                            <Row label="Autostart">
+                                <Toggle label="Autostart" on={settings.autostart} onToggle={() => onToggleSetting("autostart")} />
+                            </Row>
+                            <Row label="Lyrics">
+                                <Toggle label="Lyrics" on={settings.showLyrics} onToggle={() => onToggleSetting("showLyrics")} />
+                            </Row>
+                            <Row label="Match wallpaper to music" sub="Picks wallpapers in the colours of the album cover, unless you've chosen one">
+                                <Toggle label="Match wallpaper to music" on={settings.matchWallpaper} onToggle={() => onToggleSetting("matchWallpaper")} />
+                            </Row>
+                            <Row label="Software update" sub={updateStatus ?? undefined}>
+                                {updatePhase === "downloaded" ? (
+                                    <ActionButton label="Restart" onClick={onInstallUpdate} />
+                                ) : updatePhase === "available" ? (
+                                    <ActionButton label="Download" onClick={onDownloadUpdate} />
+                                ) : (
+                                    <ActionButton
+                                        label={updatePhase === "checking" ? "Checking…" : "Check"}
+                                        onClick={onCheckForUpdates}
+                                        disabled={updatePhase === "checking" || updatePhase === "downloading"}
+                                    />
+                                )}
+                            </Row>
+                        </>
+                    )}
+                    {tab === "badges" && (
+                        <>
+                            <Row label="Save activity" sub="Your songs and how you use the app, for badges. Kept on this computer">
+                                <Toggle label="Save activity" on={settings.saveActivity} onToggle={() => onToggleSetting("saveActivity")} />
+                            </Row>
+                            <Row label="Badge sound" sub="Plays a chime when you unlock a badge">
+                                <Toggle label="Badge sound" on={settings.badgeSound} onToggle={() => onToggleSetting("badgeSound")} />
+                            </Row>
+                            <Row label="Clear activity" sub={`${songCount.toLocaleString()} ${songCount === 1 ? "song" : "songs"} saved`}>
+                                <ClearActivity onClear={onClearActivity} />
+                            </Row>
+                        </>
+                    )}
+                    {tab === "streaming" && <OverlaySettings port={settings.apiPort} />}
+                </Tabs>
             </div>
         </div>
     );

@@ -19,6 +19,8 @@
  * @property {number} apiPort
  * @property {boolean} showLyrics
  * @property {boolean} matchWallpaper
+ * @property {boolean} saveActivity
+ * @property {boolean} badgeSound
  * @property {object|null} pinnedImage
  */
 
@@ -43,5 +45,7 @@ export const defaultSettings = {
   apiPort: 8787,
   showLyrics: true,
   matchWallpaper: true,
+  saveActivity: true,
+  badgeSound: true,
   pinnedImage: null,
 };

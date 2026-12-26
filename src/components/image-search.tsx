@@ -55,6 +55,11 @@ export default function ImageSearch({ selectedId, onSelect, onClose }: Props) {
         return () => controller.abort();
     }, [request]);
 
+    const foundNothing = status === "ready" && photos.length === 0 && request.query !== "";
+    useEffect(() => {
+        if (foundNothing) window.electronAPI?.reportActivity?.("search-empty");
+    }, [foundNothing]);
+
     useEscapeKey(onClose);
 
     const hasMore = request.page * PER_PAGE < total;

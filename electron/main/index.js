@@ -7,9 +7,11 @@ import { createCiderService } from "../../services/cider.js";
 import { createSpotifyService } from "../../services/spotify.js";
 import { startSpotifyAuth } from "../../services/spotifyAuth.js";
 import { clearTokens, hasTokens } from "../../services/spotifyTokens.js";
+import { createActivityStore } from "../../state/activityStore.js";
 import { createPlaybackEngine } from "../../state/engine.js";
 import { eventBus, EVENTS } from "../../state/events.js";
 import { createHistoryStore } from "../../state/historyStore.js";
+import { createListeningStore } from "../../state/listeningStore.js";
 import { createNowPlayingStore } from "../../state/nowPlayingStore.js";
 import { createSettingsStore } from "../../state/settingsStore.js";
 import updater from "electron-updater";
@@ -50,6 +52,11 @@ const spotify = createSpotifyService();
 const cider = createCiderService({ getToken: async () => (await settingsStore?.get())?.ciderToken ?? "" });
 const services = [spotify, cider];
 let settingsStore;
+let listeningStore;
+let activityStore;
+// Badges unlocked before the window could show them.
+let waitingBadges = [];
+let isWindowReady = false;
 let apiServer;
 let currentPort;
 let tray = null;
@@ -357,6 +364,10 @@ function createWindow() {
     mainWindow.hide();
   });
 
+  activityStore.windowOpened();
+  mainWindow.on("show", () => activityStore.windowOpened());
+  mainWindow.on("focus", () => activityStore.windowOpened());
+
   mainWindow.on("close", (event) => {
     if (!app.isQuiting) {
       event.preventDefault();
@@ -371,14 +382,42 @@ function createWindow() {
     mainWindow.loadFile(indexPath);
   }
 
-  mainWindow.on("enter-full-screen", () => emitFullscreenState(mainWindow));
+  mainWindow.on("enter-full-screen", () => {
+    emitFullscreenState(mainWindow);
+    activityStore.wentFullscreen();
+  });
   mainWindow.on("leave-full-screen", () => emitFullscreenState(mainWindow));
+}
+
+/** Everything the badge screen shows, in the order of its sections. */
+function getAchievements() {
+  const { songCount, ...music } = listeningStore.get();
+  return {
+    songCount,
+    groups: [
+      { id: "music", ...music },
+      { id: "app", ...activityStore.get() },
+    ],
+  };
 }
 
 async function bootstrap() {
   const storageDir = path.join(app.getPath("userData"), "settings");
   settingsStore = createSettingsStore({ storageDir, eventBus });
   await settingsStore.load();
+  listeningStore = createListeningStore({
+    storageDir,
+    eventBus,
+    getSettings: () => settingsStore.get(),
+  });
+  await listeningStore.load();
+  activityStore = createActivityStore({
+    storageDir,
+    eventBus,
+    getSettings: () => settingsStore.get(),
+    appVersion: app.getVersion(),
+    isWindowVisible: () => !!mainWindow?.isVisible(),
+  });
 
   apiServer = createApiServer({ eventBus, nowPlayingStore, historyStore });
 
@@ -420,6 +459,19 @@ async function bootstrap() {
     refreshTrayMenu();
   });
 
+  eventBus.on(EVENTS.ACHIEVEMENTS, ({ unlocked }) => {
+    if (!isWindowReady) {
+      waitingBadges.push(...unlocked);
+      return;
+    }
+    const payload = { ...getAchievements(), unlocked };
+    BrowserWindow.getAllWindows().forEach((win) =>
+      win.webContents.send("achievements", payload)
+    );
+  });
+  // After the listener above, because an update can unlock a badge.
+  await activityStore.load();
+
   eventBus.on(EVENTS.SETTINGS_UPDATED, async (next) => {
     BrowserWindow.getAllWindows().forEach((win) =>
       win.webContents.send("settings-updated", next)
@@ -435,6 +487,18 @@ async function bootstrap() {
   ipcMain.handle("settings:get", () => settingsStore.get());
   ipcMain.handle("settings:update", (_evt, data) => settingsStore.update(data));
   ipcMain.handle("now-playing:get", () => nowPlayingStore.get());
+  ipcMain.handle("achievements:get", () => {
+    isWindowReady = true;
+    return { ...getAchievements(), unlocked: waitingBadges.splice(0) };
+  });
+  ipcMain.handle("activity:clear", async () => {
+    await listeningStore.clear();
+    activityStore.clear();
+    // Asked for from the open window, so today still counts.
+    activityStore.windowOpened();
+    return getAchievements();
+  });
+  ipcMain.on("activity:report", (_evt, type, data) => activityStore.report(type, data));
   ipcMain.handle("spotify:login", async () => {
     const tokens = await startSpotifyAuth();
     await refreshNowPlayingOnce();

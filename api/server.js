@@ -7,6 +7,9 @@ import { EVENTS } from "../state/events.js";
 // Only reachable from this computer.
 const HOST = "127.0.0.1";
 
+// Other browsers, such as the preview from Settings, aren't streaming.
+const STREAMING_APPS = /\bOBS\b|Streamlabs|XSplit/i;
+
 // Websites that may read what's playing.
 const ALLOWED_ORIGINS = new Set([
   "https://newtab.matlikofficial.com",
@@ -119,8 +122,11 @@ export function createApiServer({ eventBus, nowPlayingStore, historyStore }) {
       console.warn(`[ws] server error on ${wsPath}`, err?.message || err);
     });
 
-    wss.on("connection", (client) => {
+    wss.on("connection", (client, req) => {
       console.log(`[ws] client connected on ${wsPath}`);
+      if (wsPath === "/overlay/ws" && STREAMING_APPS.test(req.headers["user-agent"] ?? "")) {
+        eventBus.emit(EVENTS.OVERLAY_USED);
+      }
 
       //
       // HEARTBEAT: keep the socket alive

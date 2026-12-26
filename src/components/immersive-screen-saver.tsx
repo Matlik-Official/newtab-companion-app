@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Music, Search, Settings2, Shuffle } from 'lucide-react';
+import { Mic, MicOff, Music, Search, Settings2, Shuffle, Trophy } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ImageTypes, NowPlaying } from '../types/electron';
 import { useOS } from '../hooks/useOS';
@@ -21,9 +21,10 @@ type ImmersivePlayingProps = {
     pinnedImage: ImageTypes | null;
     onPinImage: (image: ImageTypes | null) => void;
     onOpenSettings: () => void;
+    onOpenBadges: () => void;
 };
 
-export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, matchWallpaper, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings }: ImmersivePlayingProps) {
+export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, matchWallpaper, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings, onOpenBadges }: ImmersivePlayingProps) {
     const os = useOS();
 
     const refreshIntervalMs = 10_000;
@@ -227,6 +228,13 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
 
     }, [nextImage]);
 
+    // Count the wallpapers that were really on screen, not those behind the tray.
+    useEffect(() => {
+        if (!currentImage || document.hidden) return;
+        const { id, author } = currentImage;
+        window.electronAPI?.reportActivity?.("wallpaper-seen", { id, author });
+    }, [currentImage?.id]);
+
     // -------------------------------------------------------
     // Automatic refresh timer
     // -------------------------------------------------------
@@ -282,6 +290,9 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                 </TopBarButton>
                 <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={onToggleLyrics}>
                     {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                </TopBarButton>
+                <TopBarButton label="Badges" onClick={onOpenBadges}>
+                    <Trophy className="h-4 w-4" />
                 </TopBarButton>
                 <TopBarButton label="Settings" onClick={onOpenSettings}>
                     <Settings2 className="h-4 w-4" />

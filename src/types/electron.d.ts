@@ -18,9 +18,41 @@ export interface Settings {
   showLyrics: boolean;
   /** Pick wallpapers in the colours of the album cover while music plays. */
   matchWallpaper: boolean;
+  /** Save songs and app use on this computer. Badges are based on them. */
+  saveActivity: boolean;
+  /** Play a chime when a badge is unlocked. */
+  badgeSound: boolean;
   /** Image chosen in search. While set, it replaces the random rotation. */
   pinnedImage: ImageTypes | null;
 }
+
+export interface Badge {
+  id: string;
+  name: string;
+  description: string;
+  goal: number;
+  progress: number;
+  unlockedAt: number | null;
+  /** Was a secret until it was unlocked. */
+  hidden: boolean;
+}
+
+export interface BadgeGroup {
+  id: "music" | "app";
+  badges: Badge[];
+  /** Hidden badges that aren't unlocked yet, and so aren't in `badges`. */
+  hiddenCount: number;
+}
+
+export interface Achievements {
+  songCount: number;
+  groups: BadgeGroup[];
+}
+
+export type AchievementsUpdate = Achievements & {
+  /** Ids of badges that were just unlocked. */
+  unlocked: string[];
+};
 
 export interface SpotifyStatus {
   connected: boolean;
@@ -33,6 +65,11 @@ export interface ElectronAPI {
   getSettings: () => Promise<Settings>;
   updateSettings: (payload: Partial<Settings>) => Promise<Settings>;
   getNowPlaying: () => Promise<NowPlaying>;
+  getAchievements: () => Promise<AchievementsUpdate>;
+  /** Deletes the saved songs, app use and all badges. */
+  clearActivity: () => Promise<Achievements>;
+  /** Tells the app about something only the window knows. The types are in state/activityStore.js. */
+  reportActivity: (type: "wallpaper-seen" | "badges-opened" | "search-empty" | "version-clicked", data?: unknown) => void;
   startSpotifyLogin: () => Promise<{ accessToken: string; refreshToken?: string; expiresAt?: number }>;
   spotifyStatus: () => Promise<SpotifyStatus>;
   spotifyLogout: () => Promise<{ ok: boolean }>;
@@ -52,6 +89,7 @@ export interface ElectronAPI {
   windowToggleTrafficLights: () => Promise<{ ok: boolean; message?: string; visible?: boolean; position?: { x: number; y: number } | null }>;
   windowIsFullscreen: () => Promise<{ fullscreen: boolean }>;
   onNowPlaying: (cb: (data: NowPlaying) => void) => () => void;
+  onAchievements: (cb: (data: AchievementsUpdate) => void) => () => void;
   onSettingsUpdated: (cb: (data: Settings) => void) => () => void;
   onWindowTrafficLights: (cb: (data: { visible: boolean; position: { x: number; y: number } | null }) => void) => () => void;
   onWindowFullscreen: (cb: (data: { fullscreen: boolean }) => void) => () => void;
