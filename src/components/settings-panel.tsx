@@ -207,6 +207,9 @@ export default function SettingsPanel({
                     <Row label="Lyrics">
                         <Toggle label="Lyrics" on={settings.showLyrics} onToggle={() => onToggleSetting("showLyrics")} />
                     </Row>
+                    <Row label="Match wallpaper to music" sub="Picks wallpapers in the colours of the album cover, unless you've chosen one">
+                        <Toggle label="Match wallpaper to music" on={settings.matchWallpaper} onToggle={() => onToggleSetting("matchWallpaper")} />
+                    </Row>
 
                     <Divider />
 

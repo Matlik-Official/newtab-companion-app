@@ -169,6 +169,7 @@ export default function App() {
         setShowNewTab={setShowNewTab}
         nowPlaying={nowPlaying}
         showLyrics={showLyrics}
+        matchWallpaper={settings?.matchWallpaper ?? false}
         onToggleLyrics={() => toggleSetting("showLyrics")}
         pinnedImage={settings?.pinnedImage ?? null}
         onPinImage={(image) => updateSetting("pinnedImage", image)}

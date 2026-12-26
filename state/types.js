@@ -18,6 +18,7 @@
  * @property {boolean} autostart
  * @property {number} apiPort
  * @property {boolean} showLyrics
+ * @property {boolean} matchWallpaper
  * @property {object|null} pinnedImage
  */
 
@@ -41,5 +42,6 @@ export const defaultSettings = {
   autostart: false,
   apiPort: 8787,
   showLyrics: true,
+  matchWallpaper: true,
   pinnedImage: null,
 };

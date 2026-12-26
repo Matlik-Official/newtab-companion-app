@@ -9,19 +9,21 @@ import SyncedLyrics from './synced-lyrics';
 import ImageSearch from './image-search';
 import TopBar, { TopBarButton } from './top-bar';
 import { getRandomImage } from '../lib/wallpaper-api';
+import { pickMatchingWallpaper, prepareWallpapers, readPalette, type Palette } from '../lib/wallpaper-match';
 import { loadImage, type LoadedImage, type OverlayColors } from '../lib/load-image';
 
 type ImmersivePlayingProps = {
     setShowNewTab: React.Dispatch<React.SetStateAction<boolean>>;
     nowPlaying: NowPlaying | null;
     showLyrics: boolean;
+    matchWallpaper: boolean;
     onToggleLyrics: () => void;
     pinnedImage: ImageTypes | null;
     onPinImage: (image: ImageTypes | null) => void;
     onOpenSettings: () => void;
 };
 
-export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings }: ImmersivePlayingProps) {
+export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, matchWallpaper, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings }: ImmersivePlayingProps) {
     const os = useOS();
 
     const refreshIntervalMs = 10_000;
@@ -43,6 +45,12 @@ export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLy
     // Identifies the latest load, so a superseded download can't replace the image.
     const loadId = useRef(0);
 
+    // Colours of the current album cover, while wallpapers should follow them.
+    const [cover, setCover] = useState<{ url: string; palette: Palette } | null>(null);
+    // The cover that the latest wallpaper was picked for.
+    const pickedFor = useRef<string | null>(null);
+    const coverUrl = matchWallpaper ? nowPlaying?.artworkUrl || null : null;
+
     const [isAuthorVisible, setIsAuthorVisible] = useState(true);
     const [shouldStartImageFade, setShouldStartImageFade] = useState(false);
     const [isFirstLoad, setIsFirstLoad] = useState(true);
@@ -63,8 +71,10 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
             if (id === loadId.current) setIsLoading(false);
         };
         setIsLoading(true);
+        pickedFor.current = cover?.url ?? null;
 
-        getRandomImage()
+        const match = cover && pickMatchingWallpaper(cover.palette);
+        (match ? Promise.resolve(match) : getRandomImage())
             .then((image) => {
                 if (id === loadId.current) preloadImage(image, id, onError);
             })
@@ -78,6 +88,30 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
             })
             .catch(onError);
     };
+
+    // -------------------------------------------------------
+    // Follow the album cover's colours
+    // -------------------------------------------------------
+    useEffect(() => {
+        if (!coverUrl) {
+            setCover(null);
+            return;
+        }
+        prepareWallpapers();
+        let current = true;
+        readPalette(coverUrl)
+            .then((palette) => { if (current) setCover({ url: coverUrl, palette }); })
+            // Without readable colours, the normal rotation carries on.
+            .catch(() => { if (current) setCover(null); });
+        return () => { current = false; };
+    }, [coverUrl]);
+
+    // Drop a wallpaper that is still loading for the previous cover.
+    useEffect(() => {
+        if (!cover || pinnedImage || nextImage || pickedFor.current === cover.url) return;
+        loadId.current++;
+        setIsLoading(false);
+    }, [cover]);
 
     // -------------------------------------------------------
     // Show the pinned image, or go back to the random rotation
@@ -201,12 +235,14 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
 
         const now = Date.now();
         const elapsed = lastSwitchAt ? now - lastSwitchAt : refreshIntervalMs;
-        const wait = lastSwitchAt ? Math.max(refreshIntervalMs - elapsed, 0) : 0;
+        // A new cover gets a matching wallpaper right away.
+        const isNewCover = !!cover && cover.url !== pickedFor.current;
+        const wait = lastSwitchAt && !isNewCover ? Math.max(refreshIntervalMs - elapsed, 0) : 0;
 
         const t = setTimeout(fetchNewImage, wait);
         return () => clearTimeout(t);
 
-    }, [lastSwitchAt, isLoading, nextImage, pinnedImage?.id]);
+    }, [lastSwitchAt, isLoading, nextImage, pinnedImage?.id, cover]);
 
 
     return (

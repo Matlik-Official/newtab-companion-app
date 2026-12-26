@@ -12,7 +12,7 @@ export interface LoadedImage extends ImageTypes {
   crossOrigin?: "anonymous";
 }
 
-function loadElement(src: string, crossOrigin?: "anonymous"): Promise<HTMLImageElement> {
+export function loadElement(src: string, crossOrigin?: "anonymous"): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     if (crossOrigin) img.crossOrigin = crossOrigin;
