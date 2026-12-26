@@ -1,3 +1,5 @@
+import type { EffectSetting } from "../lib/season";
+
 export interface NowPlaying {
   title: string;
   artist: string;
@@ -18,12 +20,16 @@ export interface Settings {
   showLyrics: boolean;
   /** Pick wallpapers in the colours of the album cover while music plays. */
   matchWallpaper: boolean;
+  /** Snow, fireworks and the like over the wallpaper. */
+  seasonalEffect: EffectSetting;
   /** Save songs and app use on this computer. Badges are based on them. */
   saveActivity: boolean;
   /** Play a chime when a badge is unlocked. */
   badgeSound: boolean;
   /** Image chosen in search. While set, it replaces the random rotation. */
   pinnedImage: ImageTypes | null;
+  /** Settings added by an update that the user hasn't looked at yet. */
+  unseenSettings: string[];
 }
 
 export interface Badge {

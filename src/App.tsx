@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Mic, MicOff, Settings2, Trophy, Wallpaper } from "lucide-react";
+import { Mic, MicOff, Newspaper, Settings2, Trophy, Wallpaper } from "lucide-react";
 import type { Achievements, AchievementsUpdate, Badge, BadgeGroup, NowPlaying, Settings, SpotifyStatus } from "./types/electron";
 import { useOS } from "./hooks/useOS";
 import ImmersiveScreenSaver from "./components/immersive-screen-saver";
@@ -8,6 +8,12 @@ import TopBar, { TopBarButton } from "./components/top-bar";
 import SettingsPanel from "./components/settings-panel";
 import BadgesPanel from "./components/badges-panel";
 import BadgeToast from "./components/badge-toast";
+import NewsPanel from "./components/news-panel";
+import NewYearCountdown from "./components/new-year-countdown";
+import SeasonalEffects from "./components/seasonal-effects";
+import { useNews } from "./hooks/useNews";
+import { useSeen } from "./hooks/useSeen";
+import { SETTING_TABS, type SettingName } from "./lib/settings-tabs";
 
 export default function App() {
   const api = window.electronAPI;
@@ -20,6 +26,9 @@ export default function App() {
   const [badgesTab, setBadgesTab] = useState<BadgeGroup["id"]>("music");
   // Unlocked badges waiting to be announced, one at a time.
   const [newBadges, setNewBadges] = useState<Badge[]>([]);
+  const news = useNews();
+  const seenBadges = useSeen("badges-seen");
+  const [showNews, setShowNews] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [updatePhase, setUpdatePhase] = useState("idle");
   const [appVersion, setAppVersion] = useState<string | null>(null);
@@ -166,6 +175,28 @@ export default function App() {
     const cleared = await api?.clearActivity?.();
     if (cleared) setAchievements(cleared);
     setNewBadges([]);
+    // So a badge that is earned again counts as new.
+    seenBadges.forgetSeen();
+  };
+
+  const unseenBadges = (achievements?.groups ?? [])
+    .flatMap((group) => group.badges)
+    .filter((badge) => badge.unlockedAt && !seenBadges.seen.includes(badge.id))
+    .map((badge) => badge.id);
+  const unseenSettings = (Object.keys(SETTING_TABS) as SettingName[]).filter(
+    (name) => SETTING_TABS[name] && settings?.unseenSettings.includes(name)
+  );
+  const markSettingsSeen = (names: SettingName[]) => {
+    if (!names.some((name) => unseenSettings.includes(name))) return;
+    updateSetting("unseenSettings", unseenSettings.filter((name) => !names.includes(name)));
+  };
+  const hasNewBadges = unseenBadges.length > 0;
+  const hasNewSettings = unseenSettings.length > 0;
+
+  /** Only the open tab has been looked at, so the other one stays marked. */
+  const markBadgesTabSeen = () => {
+    const open = achievements?.groups.find((group) => group.id === badgesTab);
+    seenBadges.markSeen((open?.badges ?? []).filter((badge) => badge.unlockedAt).map((badge) => badge.id));
   };
 
   const badges = (
@@ -175,12 +206,34 @@ export default function App() {
         <BadgesPanel
           achievements={achievements}
           isSaving={settings?.saveActivity ?? true}
+          unseenIds={unseenBadges}
           tab={badgesTab}
-          onTabChange={setBadgesTab}
-          onClose={() => setShowBadges(false)}
+          onTabChange={(next) => {
+            if (next !== badgesTab) markBadgesTabSeen();
+            setBadgesTab(next);
+          }}
+          onClose={() => {
+            markBadgesTabSeen();
+            setShowBadges(false);
+          }}
         />
       )}
     </>
+  );
+
+  // Nothing until the settings are loaded, so a turned-off effect doesn't flash by.
+  const seasonalEffect = settings?.seasonalEffect ?? "off";
+  const hasUnreadNews = news.unreadIds.length > 0;
+
+  const newsPanel = showNews && (
+    <NewsPanel
+      posts={news.posts}
+      unreadIds={news.unreadIds}
+      onClose={() => {
+        setShowNews(false);
+        news.markAllRead();
+      }}
+    />
   );
 
   const settingsPanel = showSettings && settings && (
@@ -196,6 +249,8 @@ export default function App() {
       onPreferredPlayerChange={setPreferredPlayer}
       onSpotifyConnect={handleSpotifyConnect}
       onSpotifyDisconnect={handleSpotifyDisconnect}
+      unseen={unseenSettings}
+      onSeen={markSettingsSeen}
       songCount={achievements?.songCount ?? 0}
       onVersionClick={() => api?.reportActivity?.("version-clicked")}
       onClearActivity={clearActivity}
@@ -231,13 +286,22 @@ export default function App() {
         onPinImage={(image) => updateSetting("pinnedImage", image)}
         onOpenSettings={() => setShowSettings(true)}
         onOpenBadges={openBadges}
+        seasonalEffect={seasonalEffect}
+        hasUnreadNews={hasUnreadNews}
+        hasNewBadges={hasNewBadges}
+        hasNewSettings={hasNewSettings}
+        onOpenNews={() => setShowNews(true)}
       />
+      {seasonalEffect !== "off" && <NewYearCountdown />}
       {settingsPanel}
       {badges}
+      {newsPanel}
     </>
   ) : (
     <main className="relative h-screen overflow-hidden bg-slate-950 text-slate-50 flex flex-col">
       <MusicBackdrop artworkUrl={nowPlaying?.artworkUrl} />
+      <SeasonalEffects setting={seasonalEffect} />
+      {seasonalEffect !== "off" && <NewYearCountdown />}
 
       <TopBar
         left={
@@ -252,10 +316,13 @@ export default function App() {
         <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={() => toggleSetting("showLyrics")}>
           {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
         </TopBarButton>
-        <TopBarButton label="Badges" onClick={openBadges}>
+        <TopBarButton label={hasUnreadNews ? "What's new (unread)" : "What's new"} dot={hasUnreadNews} onClick={() => setShowNews(true)}>
+          <Newspaper className="h-4 w-4" />
+        </TopBarButton>
+        <TopBarButton label={hasNewBadges ? "Badges (new)" : "Badges"} dot={hasNewBadges} onClick={openBadges}>
           <Trophy className="h-4 w-4" />
         </TopBarButton>
-        <TopBarButton label="Settings" onClick={() => setShowSettings(true)}>
+        <TopBarButton label={hasNewSettings ? "Settings (new)" : "Settings"} dot={hasNewSettings} onClick={() => setShowSettings(true)}>
           <Settings2 className="h-4 w-4" />
         </TopBarButton>
         <TopBarButton label="Open New Tab" onClick={() => setShowNewTab(true)}>
@@ -267,6 +334,7 @@ export default function App() {
 
       {settingsPanel}
       {badges}
+      {newsPanel}
     </main>
   );
 }

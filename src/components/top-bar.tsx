@@ -5,20 +5,23 @@ import { useOS } from "../hooks/useOS";
 
 const IDLE_MS = 3_000;
 
-export function TopBarButton({ label, onClick, danger, children }: {
+export function TopBarButton({ label, onClick, danger, dot, children }: {
     label: string;
     onClick: () => void;
     danger?: boolean;
+    /** Marks that there is something new. */
+    dot?: boolean;
     children: ReactNode;
 }) {
     return (
         <button
-            className={`h-8 w-8 flex items-center justify-center rounded-md text-white/80 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${danger ? "hover:bg-rose-500/80" : "hover:bg-white/15"}`}
+            className={`relative h-8 w-8 flex items-center justify-center rounded-md text-white/80 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${danger ? "hover:bg-rose-500/80" : "hover:bg-white/15"}`}
             onClick={onClick}
             title={label}
             aria-label={label}
         >
             {children}
+            {dot && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-sky-400" />}
         </button>
     );
 }

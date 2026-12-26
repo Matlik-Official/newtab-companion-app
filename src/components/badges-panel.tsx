@@ -3,17 +3,20 @@ import type { Achievements, Badge, BadgeGroup } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import BadgeIcon from "./badge-icon";
 import { TopBarButton } from "./top-bar";
+import NewLabel from "./ui/new-label";
 import Tabs from "./ui/tabs";
 
 type Props = {
     achievements: Achievements;
     isSaving: boolean;
+    /** Unlocked badges that the user hasn't looked at yet. */
+    unseenIds: string[];
     tab: BadgeGroup["id"];
     onTabChange: (tab: BadgeGroup["id"]) => void;
     onClose: () => void;
 };
 
-function BadgeCard({ badge }: { badge: Badge }) {
+function BadgeCard({ badge, isNew }: { badge: Badge; isNew: boolean }) {
     const { id, name, description, goal, progress, unlockedAt, hidden } = badge;
     const background = !unlockedAt ? "bg-white/5"
         : hidden ? "bg-gradient-to-br from-fuchsia-500/30 to-violet-500/30 ring-1 ring-inset ring-violet-300/40"
@@ -22,7 +25,10 @@ function BadgeCard({ badge }: { badge: Badge }) {
         <li className={`flex items-center gap-3 rounded-lg p-3 ${background}`}>
             <BadgeIcon id={id} unlocked={!!unlockedAt} hidden={hidden} />
             <div className="min-w-0 flex-1">
-                <p className={`text-sm font-semibold ${unlockedAt ? "text-white" : "text-white/80"}`}>{name}</p>
+                <p className={`flex items-center justify-between gap-2 text-sm font-semibold ${unlockedAt ? "text-white" : "text-white/80"}`}>
+                    {name}
+                    {isNew && <NewLabel />}
+                </p>
                 <p className="mt-0.5 text-xs text-white/70">{description}</p>
                 {unlockedAt ? (
                     <p className={`mt-1.5 text-xs ${hidden ? "text-violet-200" : "text-amber-300"}`}>{hidden ? "Hidden badge, unlocked" : "Unlocked"} {new Date(unlockedAt).toLocaleDateString()}</p>
@@ -47,7 +53,7 @@ const GROUPS = {
 const countUnlocked = (group: BadgeGroup) => group.badges.filter((badge) => badge.unlockedAt).length;
 const countAll = (group: BadgeGroup) => group.badges.length + group.hiddenCount;
 
-function BadgeList({ group }: { group: BadgeGroup }) {
+function BadgeList({ group, unseenIds }: { group: BadgeGroup; unseenIds: string[] }) {
     const { badges, hiddenCount } = group;
     const unlocked = badges
         .filter((badge) => badge.unlockedAt)
@@ -56,7 +62,7 @@ function BadgeList({ group }: { group: BadgeGroup }) {
 
     return (
         <ul className="grid grid-cols-2 gap-2">
-            {[...unlocked, ...locked].map((badge) => <BadgeCard key={badge.id} badge={badge} />)}
+            {[...unlocked, ...locked].map((badge) => <BadgeCard key={badge.id} badge={badge} isNew={unseenIds.includes(badge.id)} />)}
             {hiddenCount > 0 && (
                 <li className="col-span-2 flex items-center gap-3 rounded-lg bg-white/5 p-3">
                     <BadgeIcon id="hidden" unlocked={false} />
@@ -72,7 +78,7 @@ function BadgeList({ group }: { group: BadgeGroup }) {
     );
 }
 
-export default function BadgesPanel({ achievements, isSaving, tab, onTabChange, onClose }: Props) {
+export default function BadgesPanel({ achievements, isSaving, unseenIds, tab, onTabChange, onClose }: Props) {
     useEscapeKey(onClose);
 
     const { groups, songCount } = achievements;
@@ -80,6 +86,7 @@ export default function BadgesPanel({ achievements, isSaving, tab, onTabChange, 
     const tabs = groups.map((group) => ({
         id: group.id,
         ...GROUPS[group.id],
+        dot: group.badges.some((badge) => unseenIds.includes(badge.id)),
         detail: `${countUnlocked(group)} / ${countAll(group)}`,
     }));
 
@@ -94,7 +101,7 @@ export default function BadgesPanel({ achievements, isSaving, tab, onTabChange, 
                 </div>
 
                 <Tabs label="Badge groups" tabs={tabs} value={open.id} onChange={onTabChange}>
-                    <BadgeList group={open} />
+                    <BadgeList group={open} unseenIds={unseenIds} />
                     <p className="mt-4 text-center text-xs text-white/70">
                         {isSaving
                             ? `${songCount.toLocaleString()} ${songCount === 1 ? "song" : "songs"} saved on this computer. A song counts after 30 seconds.`

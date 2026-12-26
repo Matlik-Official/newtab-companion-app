@@ -19,9 +19,11 @@
  * @property {number} apiPort
  * @property {boolean} showLyrics
  * @property {boolean} matchWallpaper
+ * @property {string} seasonalEffect
  * @property {boolean} saveActivity
  * @property {boolean} badgeSound
  * @property {object|null} pinnedImage
+ * @property {string[]} unseenSettings Settings added by an update that the user hasn't looked at yet
  */
 
 /** @type {NowPlaying} */
@@ -45,7 +47,9 @@ export const defaultSettings = {
   apiPort: 8787,
   showLyrics: true,
   matchWallpaper: true,
+  seasonalEffect: "auto",
   saveActivity: true,
   badgeSound: true,
   pinnedImage: null,
+  unseenSettings: [],
 };

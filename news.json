@@ -1,0 +1,16 @@
+[
+  {
+    "id": "v1.0.75",
+    "date": "2026-12-26",
+    "version": "1.0.75",
+    "title": "Badges, seasons and matching wallpapers",
+    "body": "Unlock 69 badges by listening to music and using the app. Some are hidden until you earn them.\n\nWallpapers now follow the colours of the album cover, and the seasons bring snow, falling leaves and more. Keep the app open at midnight on New Year's Eve!\n\nYour songs and activity are saved for the badges, only on your computer. You can turn this and the other new things off in Settings."
+  },
+  {
+    "id": "v1.0.74",
+    "date": "2026-12-24",
+    "version": "1.0.74",
+    "title": "Show your music on stream",
+    "body": "Add the new overlay to OBS to show viewers what you're listening to. You'll find it in Settings, under Streaming."
+  }
+]

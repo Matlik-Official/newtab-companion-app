@@ -3,6 +3,9 @@ import { useState } from "react";
 import type { Settings, SpotifyStatus } from "../types/electron";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { TopBarButton } from "./top-bar";
+import { SETTING_TABS, type SettingName, type SettingsTab } from "../lib/settings-tabs";
+import { EFFECT_NAMES } from "../lib/season";
+import NewLabel from "./ui/new-label";
 import Tabs, { type Tab } from "./ui/tabs";
 
 type Props = {
@@ -17,6 +20,9 @@ type Props = {
     onPreferredPlayerChange: (player: "spotify" | "cider") => void;
     onSpotifyConnect: () => void;
     onSpotifyDisconnect: () => void;
+    /** New settings that the user hasn't looked at yet. */
+    unseen: SettingName[];
+    onSeen: (names: SettingName[]) => void;
     songCount: number;
     onVersionClick: () => void;
     onClearActivity: () => void;
@@ -32,11 +38,14 @@ function spotifyLabel({ connected, problem }: SpotifyStatus) {
     return "Connected";
 }
 
-function Row({ label, sub, children }: { label: string; sub?: string; children?: React.ReactNode }) {
+function Row({ label, sub, isNew, children }: { label: string; sub?: string; isNew?: boolean; children?: React.ReactNode }) {
     return (
         <div className="flex items-center justify-between gap-4 py-3">
             <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">{label}</p>
+                <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                    {label}
+                    {isNew && <NewLabel />}
+                </p>
                 {sub && <p className="text-xs text-white/70 mt-0.5">{sub}</p>}
             </div>
             {children && <div className="shrink-0">{children}</div>}
@@ -158,8 +167,6 @@ function ClearActivity({ onClear }: { onClear: () => void }) {
     );
 }
 
-type SettingsTab = "music" | "app" | "badges" | "streaming";
-
 const TABS: Tab<SettingsTab>[] = [
     { id: "music", label: "Music", icon: <Music className="h-4 w-4" /> },
     { id: "app", label: "App", icon: <SlidersHorizontal className="h-4 w-4" /> },
@@ -171,27 +178,41 @@ export default function SettingsPanel({
     onClose, settings, appVersion, spotifyStatus,
     updatePhase, updateStatus,
     onToggleSetting, onUpdateSetting, onPreferredPlayerChange, onSpotifyConnect, onSpotifyDisconnect,
-    songCount, onVersionClick, onClearActivity,
+    unseen, onSeen, songCount, onVersionClick, onClearActivity,
     onCheckForUpdates, onDownloadUpdate, onInstallUpdate,
 }: Props) {
-    useEscapeKey(onClose);
     const [tab, setTab] = useState<SettingsTab>("music");
+    const isNew = (name: SettingName) => unseen.includes(name);
+    const unseenOn = (id: SettingsTab) => unseen.filter((name) => SETTING_TABS[name] === id);
+    const tabs = TABS.map((item) => ({ ...item, dot: unseenOn(item.id).length > 0 }));
+
+    // The labels stay while the user looks at them, and are gone the next time.
+    const leaveTab = () => onSeen(unseenOn(tab));
+    const openTab = (next: SettingsTab) => {
+        if (next !== tab) leaveTab();
+        setTab(next);
+    };
+    const close = () => {
+        leaveTab();
+        onClose();
+    };
+    useEscapeKey(close);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={onClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={close}>
             <div role="dialog" aria-label="Settings" className="flex h-[400px] max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
 
                 <div className="flex items-center justify-between border-b border-white/10 py-2 pl-4 pr-2 select-none">
                     <span className="text-base font-bold">Settings</span>
                     <div className="flex items-center gap-3">
                         {appVersion && <button onClick={onVersionClick} className="cursor-default rounded text-xs text-white/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">v{appVersion}</button>}
-                        <TopBarButton label="Close settings" onClick={onClose}>
+                        <TopBarButton label="Close settings" onClick={close}>
                             <X className="h-4 w-4" />
                         </TopBarButton>
                     </div>
                 </div>
 
-                <Tabs label="Settings" tabs={TABS} value={tab} onChange={setTab} vertical>
+                <Tabs label="Settings" tabs={tabs} value={tab} onChange={openTab} vertical>
                     {tab === "music" && (
                         <>
                             <Row label="Spotify" sub={spotifyLabel(spotifyStatus)}>
@@ -206,7 +227,7 @@ export default function SettingsPanel({
                                     )}
                                 </div>
                             </Row>
-                            <Row label="Preferred player" sub="The other is used when this one has no song">
+                            <Row label="Preferred player" isNew={isNew("preferSpotify")} sub="The other is used when this one has no song">
                                 <Choice
                                     label="Preferred player"
                                     value={settings.preferSpotify ? "spotify" : "cider"}
@@ -217,7 +238,7 @@ export default function SettingsPanel({
                                     onChange={onPreferredPlayerChange}
                                 />
                             </Row>
-                            <Row label="Cider app token" sub="Required by Cider 2.x — find it in Cider → Settings → Extensions & APIs">
+                            <Row label="Cider app token" isNew={isNew("ciderToken")} sub="Required by Cider 2.x — find it in Cider → Settings → Extensions & APIs">
                                 <input
                                     type="password"
                                     value={settings.ciderToken ?? ""}
@@ -230,14 +251,26 @@ export default function SettingsPanel({
                     )}
                     {tab === "app" && (
                         <>
-                            <Row label="Autostart">
+                            <Row label="Autostart" isNew={isNew("autostart")}>
                                 <Toggle label="Autostart" on={settings.autostart} onToggle={() => onToggleSetting("autostart")} />
                             </Row>
-                            <Row label="Lyrics">
+                            <Row label="Lyrics" isNew={isNew("showLyrics")}>
                                 <Toggle label="Lyrics" on={settings.showLyrics} onToggle={() => onToggleSetting("showLyrics")} />
                             </Row>
-                            <Row label="Match wallpaper to music" sub="Picks wallpapers in the colours of the album cover, unless you've chosen one">
+                            <Row label="Match wallpaper to music" isNew={isNew("matchWallpaper")} sub="Picks wallpapers in the colours of the album cover, unless you've chosen one">
                                 <Toggle label="Match wallpaper to music" on={settings.matchWallpaper} onToggle={() => onToggleSetting("matchWallpaper")} />
+                            </Row>
+                            <Row label="Seasonal effects" isNew={isNew("seasonalEffect")} sub="Automatic brings snow in winter, fireworks at New Year and more">
+                                <select
+                                    aria-label="Seasonal effects"
+                                    value={settings.seasonalEffect}
+                                    onChange={(e) => onUpdateSetting("seasonalEffect", e.target.value)}
+                                    className="rounded-md bg-white/15 px-2 py-1.5 text-xs font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 [&>option]:bg-slate-900"
+                                >
+                                    {Object.entries(EFFECT_NAMES).map(([value, name]) => (
+                                        <option key={value} value={value}>{name}</option>
+                                    ))}
+                                </select>
                             </Row>
                             <Row label="Software update" sub={updateStatus ?? undefined}>
                                 {updatePhase === "downloaded" ? (
@@ -256,10 +289,10 @@ export default function SettingsPanel({
                     )}
                     {tab === "badges" && (
                         <>
-                            <Row label="Save activity" sub="Your songs and how you use the app, for badges. Kept on this computer">
+                            <Row label="Save activity" isNew={isNew("saveActivity")} sub="Your songs and how you use the app, for badges. Kept on this computer">
                                 <Toggle label="Save activity" on={settings.saveActivity} onToggle={() => onToggleSetting("saveActivity")} />
                             </Row>
-                            <Row label="Badge sound" sub="Plays a chime when you unlock a badge">
+                            <Row label="Badge sound" isNew={isNew("badgeSound")} sub="Plays a chime when you unlock a badge">
                                 <Toggle label="Badge sound" on={settings.badgeSound} onToggle={() => onToggleSetting("badgeSound")} />
                             </Row>
                             <Row label="Clear activity" sub={`${songCount.toLocaleString()} ${songCount === 1 ? "song" : "songs"} saved`}>

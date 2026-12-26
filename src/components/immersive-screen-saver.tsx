@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Music, Search, Settings2, Shuffle, Trophy } from 'lucide-react';
+import { Mic, MicOff, Music, Newspaper, Search, Settings2, Shuffle, Trophy } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ImageTypes, NowPlaying } from '../types/electron';
 import { useOS } from '../hooks/useOS';
@@ -7,9 +7,11 @@ import { Button } from './ui/button';
 import ImmersiveSongData from './immersive-song-data';
 import SyncedLyrics from './synced-lyrics';
 import ImageSearch from './image-search';
+import SeasonalEffects from './seasonal-effects';
 import TopBar, { TopBarButton } from './top-bar';
 import { getRandomImage } from '../lib/wallpaper-api';
 import { pickMatchingWallpaper, prepareWallpapers, readPalette, type Palette } from '../lib/wallpaper-match';
+import type { EffectSetting } from '../lib/season';
 import { loadImage, type LoadedImage, type OverlayColors } from '../lib/load-image';
 
 type ImmersivePlayingProps = {
@@ -22,9 +24,14 @@ type ImmersivePlayingProps = {
     onPinImage: (image: ImageTypes | null) => void;
     onOpenSettings: () => void;
     onOpenBadges: () => void;
+    seasonalEffect: EffectSetting;
+    hasUnreadNews: boolean;
+    hasNewBadges: boolean;
+    hasNewSettings: boolean;
+    onOpenNews: () => void;
 };
 
-export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, matchWallpaper, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings, onOpenBadges }: ImmersivePlayingProps) {
+export default function ImmersiveScreenSaver({ setShowNewTab, nowPlaying, showLyrics, matchWallpaper, onToggleLyrics, pinnedImage, onPinImage, onOpenSettings, onOpenBadges, seasonalEffect, hasUnreadNews, hasNewBadges, hasNewSettings, onOpenNews }: ImmersivePlayingProps) {
     const os = useOS();
 
     const refreshIntervalMs = 10_000;
@@ -291,10 +298,13 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                 <TopBarButton label={showLyrics ? "Hide lyrics" : "Show lyrics"} onClick={onToggleLyrics}>
                     {showLyrics ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
                 </TopBarButton>
-                <TopBarButton label="Badges" onClick={onOpenBadges}>
+                <TopBarButton label={hasUnreadNews ? "What's new (unread)" : "What's new"} dot={hasUnreadNews} onClick={onOpenNews}>
+                    <Newspaper className="h-4 w-4" />
+                </TopBarButton>
+                <TopBarButton label={hasNewBadges ? "Badges (new)" : "Badges"} dot={hasNewBadges} onClick={onOpenBadges}>
                     <Trophy className="h-4 w-4" />
                 </TopBarButton>
-                <TopBarButton label="Settings" onClick={onOpenSettings}>
+                <TopBarButton label={hasNewSettings ? "Settings (new)" : "Settings"} dot={hasNewSettings} onClick={onOpenSettings}>
                     <Settings2 className="h-4 w-4" />
                 </TopBarButton>
                 <TopBarButton label="Open music screen" onClick={() => setShowNewTab(false)}>
@@ -351,6 +361,7 @@ const [authorColor, setAuthorColor] = useState<"white" | "black">("white");
                             />
                         ))}
                 </AnimatePresence>
+                <SeasonalEffects setting={seasonalEffect} />
             </div>
 
             <div role="status" className="absolute inset-x-0 bottom-6 z-20 flex justify-center pointer-events-none">

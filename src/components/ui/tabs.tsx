@@ -6,6 +6,8 @@ export type Tab<T extends string> = {
     icon: ReactNode;
     /** Short text after the label, such as a count. */
     detail?: string;
+    /** Marks that there is something new inside. */
+    dot?: boolean;
 };
 
 type Props<T extends string> = {
@@ -67,6 +69,11 @@ export default function Tabs<T extends string>({ label, tabs, value, onChange, v
                             {tab.icon}
                             {tab.label}
                             {tab.detail && <span className="text-xs tabular-nums text-white/70">{tab.detail}</span>}
+                            {tab.dot && (
+                                <span className={`h-2 w-2 rounded-full bg-sky-400 ${vertical ? "ml-auto" : ""}`}>
+                                    <span className="sr-only">New</span>
+                                </span>
+                            )}
                         </button>
                     );
                 })}
