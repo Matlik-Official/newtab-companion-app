@@ -1,10 +1,22 @@
 [
   {
+    "id": "happy-new-year-2027",
+    "date": "2027-01-01",
+    "title": "Happy New Year!",
+    "body": "Welcome to 2027! The fireworks keep going all through 1 January, and the snow comes back on the 2nd.\n\nDid you play a song in the first hour of the year? Look under Badges to see what you unlocked.\n\nThank you for listening with us. More is on the way this year."
+  },
+  {
+    "id": "new-year-2027",
+    "date": "2026-12-31",
+    "title": "Count down to 2027 with us",
+    "body": "Keep the app open on your screen at midnight on 31 December. It counts down the last minute of the year, then sets off the fireworks.\n\nPlay a song in the first hour of 2027 to unlock a badge you can only get once a year.\n\nNo fireworks? Set Seasonal effects to Automatic in Settings, under App.\n\nThank you for using New Tab Companion. Happy New Year!"
+  },
+  {
     "id": "v1.0.75",
     "date": "2026-12-26",
     "version": "1.0.75",
     "title": "Badges, seasons and matching wallpapers",
-    "body": "Unlock 69 badges by listening to music and using the app. Some are hidden until you earn them.\n\nWallpapers now follow the colours of the album cover, and the seasons bring snow, falling leaves and more. Keep the app open at midnight on New Year's Eve!\n\nYour songs and activity are saved for the badges, only on your computer. You can turn this and the other new things off in Settings."
+    "body": "Unlock 69 badges by listening to music and using the app. Some are hidden until you earn them.\n\nWallpapers now follow the colours of the album cover, and the seasons bring snow, falling leaves and more. There's also something planned for New Year's Eve. Come back here on 31 December to find out more!\n\nYour songs and activity are saved for the badges, only on your computer. You can turn this and the other new things off in Settings."
   },
   {
     "id": "v1.0.74",
