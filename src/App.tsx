@@ -292,7 +292,7 @@ export default function App() {
         hasNewSettings={hasNewSettings}
         onOpenNews={() => setShowNews(true)}
       />
-      {seasonalEffect !== "off" && <NewYearCountdown />}
+      {seasonalEffect !== "off" && <NewYearCountdown sound={settings?.countdownSound ?? false} />}
       {settingsPanel}
       {badges}
       {newsPanel}
@@ -301,7 +301,7 @@ export default function App() {
     <main className="relative h-screen overflow-hidden bg-slate-950 text-slate-50 flex flex-col">
       <MusicBackdrop artworkUrl={nowPlaying?.artworkUrl} />
       <SeasonalEffects setting={seasonalEffect} />
-      {seasonalEffect !== "off" && <NewYearCountdown />}
+      {seasonalEffect !== "off" && <NewYearCountdown sound={settings?.countdownSound ?? false} />}
 
       <TopBar
         left={

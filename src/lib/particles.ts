@@ -100,62 +100,132 @@ const HEART = new Path2D("M0 9 C-14 -1 -8 -11 0 -5 C8 -11 14 -1 0 9 Z");
 // Wings, scalloped along the bottom, with two ears in the middle.
 const BAT = new Path2D("M0 -3 L1.5 -6 L2.5 -3 C6 -7 12 -8 18 -5 C15 -4 14 -1 14 2 C11 0 8 1 7 4 C5 2 2 3 0 7 C-2 3 -5 2 -7 4 C-8 1 -11 0 -14 2 C-14 -1 -15 -4 -18 -5 C-12 -8 -6 -7 -2.5 -3 L-1.5 -6 Z");
 
+const GLOW_SIZE = 64;
+const glowImages = new Map<number, HTMLCanvasElement>();
+
+/** A soft ball of light, drawn once per colour because blurring every frame is slow. */
+function glowImage(hue: number): HTMLCanvasElement {
+  const key = (Math.round(hue / 10) * 10) % 360;
+  let image = glowImages.get(key);
+  if (!image) {
+    image = document.createElement("canvas");
+    image.width = image.height = GLOW_SIZE;
+    const ctx = image.getContext("2d")!;
+    const half = GLOW_SIZE / 2;
+    const light = ctx.createRadialGradient(half, half, 0, half, half, half);
+    light.addColorStop(0, `hsl(${key} 100% 92%)`);
+    light.addColorStop(0.12, `hsl(${key} 100% 72% / 0.75)`);
+    light.addColorStop(0.4, `hsl(${key} 100% 60% / 0.2)`);
+    light.addColorStop(1, `hsl(${key} 100% 50% / 0)`);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
+    glowImages.set(key, image);
+  }
+  return image;
+}
+
+const GOLD_HUE = 42;
+
 function fireworks(isParty: () => boolean): Scene {
   type Rocket = { x: number; y: number; vy: number; explodeAt: number; hue: number };
-  type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; hue: number };
+  type Spark = {
+    x: number; y: number; vx: number; vy: number; age: number; life: number; hue: number;
+    size: number; drag: number; gravity: number; twinkles: boolean;
+  };
+  /** The light of an explosion on the sky around it. */
+  type Flash = { x: number; y: number; age: number; hue: number; radius: number };
+  const FLASH_S = 0.9;
   const rockets: Rocket[] = [];
   let sparks: Spark[] = [];
+  let flashes: Flash[] = [];
   let nextIn = 0.3;
+  let wasParty = isParty();
+
+  function explode({ x, y, hue }: Rocket, height: number) {
+    const power = height * between(0.32, 0.6);
+    const kind = pick(["ball", "ball", "ring", "willow"]);
+    const secondHue = hue + between(30, 120);
+    flashes.push({ x, y, age: 0, hue: kind === "willow" ? GOLD_HUE : hue, radius: power * 0.9 });
+
+    const add = (angle: number, speed: number, spark: Partial<Spark>) =>
+      sparks.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, age: 0, life: between(1.2, 2.1),
+        hue, size: between(9, 15), drag: 1.5, gravity: 60, twinkles: Math.random() < 0.35, ...spark,
+      });
+
+    if (kind === "willow") {
+      // Long golden branches that hang in the air.
+      for (let n = 0; n < 70; n++) {
+        add(between(0, Math.PI * 2), power * Math.sqrt(between(0.1, 0.8)), { hue: between(36, 50), life: between(2, 3.2), gravity: 85, twinkles: true });
+      }
+      return;
+    }
+    if (kind === "ring") {
+      for (let n = 0; n < 44; n++) add((n / 44) * Math.PI * 2, power * 0.95, { life: between(1.4, 1.7) });
+    } else {
+      for (let n = 0; n < 60; n++) add(between(0, Math.PI * 2), power * Math.sqrt(between(0.3, 1)), {});
+    }
+    for (let n = 0; n < 30; n++) add(between(0, Math.PI * 2), power * 0.5 * Math.sqrt(between(0.05, 1)), { hue: secondHue });
+  }
 
   return (ctx, width, height, dt) => {
+    const party = isParty();
     nextIn -= dt;
-    if (nextIn <= 0) {
-      nextIn = isParty() ? between(0.15, 0.45) : between(1, 2.5);
-      rockets.push({ x: between(0.1, 0.9) * width, y: height, vy: -height * between(0.55, 0.7), explodeAt: height * between(0.12, 0.45), hue: between(0, 360) });
+    // Midnight starts with a volley across the whole sky.
+    const launches = party && !wasParty ? 9 : nextIn <= 0 ? 1 : 0;
+    wasParty = party;
+    if (launches) nextIn = party ? between(0.15, 0.45) : between(1, 2.5);
+    for (let n = 0; n < launches; n++) {
+      const x = launches > 1 ? (n + 0.5) / launches : between(0.1, 0.9);
+      rockets.push({ x: x * width, y: height, vy: -height * between(0.55, 0.7), explodeAt: height * between(0.12, 0.45), hue: between(0, 360) });
     }
 
+    const drawGlow = (x: number, y: number, radius: number, hue: number, alpha: number) => {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(glowImage(hue), x - radius, y - radius, radius * 2, radius * 2);
+    };
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
+
+    flashes = flashes.filter((flash) => (flash.age += dt) < FLASH_S);
+    for (const flash of flashes) {
+      drawGlow(flash.x, flash.y, flash.radius, flash.hue, 0.7 * (1 - flash.age / FLASH_S) ** 2);
+    }
 
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i];
       rocket.y += rocket.vy * dt;
-      ctx.strokeStyle = "hsl(45 100% 80% / 0.8)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(rocket.x, rocket.y);
-      ctx.lineTo(rocket.x, rocket.y + 16);
-      ctx.stroke();
+      drawGlow(rocket.x, rocket.y, 12, GOLD_HUE, 1);
+      sparks.push({
+        x: rocket.x, y: rocket.y, vx: between(-12, 12), vy: between(10, 50), age: 0, life: between(0.3, 0.8),
+        hue: GOLD_HUE, size: between(4, 7), drag: 1, gravity: 40, twinkles: true,
+      });
       if (rocket.y > rocket.explodeAt) continue;
-
       rockets.splice(i, 1);
-      const power = height * between(0.28, 0.55);
-      const secondHue = rocket.hue + between(30, 120);
-      for (let n = 0; n < 90; n++) {
-        const angle = between(0, Math.PI * 2);
-        const speed = power * Math.sqrt(between(0.15, 1));
-        sparks.push({
-          x: rocket.x, y: rocket.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          age: 0, life: between(1.1, 2), hue: n % 3 ? rocket.hue : secondHue,
-        });
-      }
+      explode(rocket, height);
     }
 
     sparks = sparks.filter((s) => (s.age += dt) < s.life);
     for (const s of sparks) {
       // Air slows them down while gravity pulls.
-      const drag = Math.exp(-1.4 * dt);
+      const drag = Math.exp(-s.drag * dt);
       s.vx *= drag;
-      s.vy = s.vy * drag + 60 * dt;
+      s.vy = s.vy * drag + s.gravity * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      ctx.strokeStyle = `hsl(${s.hue} 100% 70% / ${1 - s.age / s.life})`;
-      ctx.lineWidth = 2.5;
+
+      const left = 1 - s.age / s.life;
+      const flicker = s.twinkles && left < 0.5 ? between(0.2, 1) : 1;
+      ctx.globalAlpha = left * flicker * 0.8;
+      ctx.strokeStyle = `hsl(${s.hue} 100% 68%)`;
+      ctx.lineWidth = s.size * 0.17;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
-      ctx.lineTo(s.x - s.vx * 0.07, s.y - s.vy * 0.07);
+      ctx.lineTo(s.x - s.vx * 0.13, s.y - s.vy * 0.13);
       ctx.stroke();
+      drawGlow(s.x, s.y, s.size * (0.5 + 0.5 * left), s.hue, Math.min(1, left * 1.6) * flicker);
     }
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
   };
 }

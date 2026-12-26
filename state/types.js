@@ -22,6 +22,7 @@
  * @property {string} seasonalEffect
  * @property {boolean} saveActivity
  * @property {boolean} badgeSound
+ * @property {boolean} countdownSound Ticks to midnight on New Year's Eve, then plays a tune
  * @property {object|null} pinnedImage
  * @property {string[]} unseenSettings Settings added by an update that the user hasn't looked at yet
  */
@@ -50,6 +51,7 @@ export const defaultSettings = {
   seasonalEffect: "auto",
   saveActivity: true,
   badgeSound: true,
+  countdownSound: true,
   pinnedImage: null,
   unseenSettings: [],
 };

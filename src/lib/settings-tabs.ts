@@ -15,6 +15,7 @@ export const SETTING_TABS: Record<SettingName, SettingsTab | null> = {
   showLyrics: "app",
   matchWallpaper: "app",
   seasonalEffect: "app",
+  countdownSound: "app",
   saveActivity: "badges",
   badgeSound: "badges",
   apiPort: null,

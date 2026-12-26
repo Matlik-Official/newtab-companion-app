@@ -200,7 +200,7 @@ export default function SettingsPanel({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 no-drag" onClick={close}>
-            <div role="dialog" aria-label="Settings" className="flex h-[400px] max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-label="Settings" className="flex h-[420px] max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-black/70 text-white shadow-2xl backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
 
                 <div className="flex items-center justify-between border-b border-white/10 py-2 pl-4 pr-2 select-none">
                     <span className="text-base font-bold">Settings</span>
@@ -271,6 +271,9 @@ export default function SettingsPanel({
                                         <option key={value} value={value}>{name}</option>
                                     ))}
                                 </select>
+                            </Row>
+                            <Row label="Countdown sound" isNew={isNew("countdownSound")} sub="Ticks to midnight on New Year's Eve, then plays a tune">
+                                <Toggle label="Countdown sound" on={settings.countdownSound} onToggle={() => onToggleSetting("countdownSound")} />
                             </Row>
                             <Row label="Software update" sub={updateStatus ?? undefined}>
                                 {updatePhase === "downloaded" ? (

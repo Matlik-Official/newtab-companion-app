@@ -26,6 +26,7 @@ export interface Settings {
   saveActivity: boolean;
   /** Play a chime when a badge is unlocked. */
   badgeSound: boolean;
+  countdownSound: boolean;
   /** Image chosen in search. While set, it replaces the random rotation. */
   pinnedImage: ImageTypes | null;
   /** Settings added by an update that the user hasn't looked at yet. */
