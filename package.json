@@ -1,6 +1,6 @@
 {
   "name": "newtab-companion-app",
-  "version": "1.0.75",
+  "version": "1.0.76",
   "description": "Companion app for New Tab by MatlikOfficial",
   "main": "electron/main/index.js",
   "type": "module",
